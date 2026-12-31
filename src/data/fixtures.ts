@@ -1,0 +1,65 @@
+import type {
+  Campus,
+  Noise,
+  Observation,
+  Block,
+  Suggestion,
+} from "../domain/types";
+
+// Offsets apply once at initialization/reset. A reload never refreshes old reports.
+export function seed(campus: Campus, now: number) {
+  const at = (minutes: number) => new Date(now - minutes * 60000).toISOString();
+  const reports: Observation[] = [];
+  const suggestions: Suggestion[] = [];
+  const { mapRevision } = campus;
+  function group(
+    placeId: string,
+    levels: Noise[],
+    age: number,
+    timeBlock?: Block,
+  ) {
+    if (!campus.places.some((p) => p.placeId === placeId)) return;
+    levels.forEach((noiseLevel, i) => {
+      const minutes = age + i * 9;
+      reports.push({
+        reportId: "fixture-" + reports.length,
+        placeId,
+        noiseLevel,
+        mapRevision,
+        source: "demoFixture",
+        submittedAt: at(minutes),
+        ...(timeBlock
+          ? { reportType: "typical", timeBlock }
+          : { reportType: "live", observedAt: at(minutes + 0.1) }),
+      });
+    });
+  }
+  group("window-nook", [1, 1, 2, 1, 1, 2], 4);
+  group("reading-lounge", [2, 3, 2, 1], 12);
+  group("long-table", [3, 2, 3], 19);
+  group("study-booths", [4, 4], 32);
+  group("garden-bench", [3], 260);
+  group("loft-desks", [2], 17);
+  group("studio-tables", [5, 4, 5], 7);
+  group("sky-lounge", [1, 2], 3);
+  group("book-corner", [1, 1, 2], 27);
+  group("window-nook", [2, 3, 2], 2500, "morning");
+  group("window-nook", [3, 4], 820, "midday");
+  group("reading-lounge", [1, 2], 1500, "morning");
+  group("long-table", [4], 1800, "afternoon");
+  group("study-booths", [2, 1, 2], 1600, "evening");
+  group("book-corner", [3], 1650, "all day");
+  if (campus.floors.some((f) => f.floorId === "a2"))
+    suggestions.push({
+      suggestionId: "fixture-corner",
+      floorId: "a2",
+      mapRevision,
+      xNorm: 0.58,
+      yNorm: 0.73,
+      shortDescription: "Small bench beside the planter",
+      status: "pending",
+      submittedAt: at(90),
+      source: "demoFixture",
+    });
+  return { reports, suggestions };
+}

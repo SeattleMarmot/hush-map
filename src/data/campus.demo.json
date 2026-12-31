@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "mode": "demo",
+  "campusId": "grove",
+  "mapRevision": "demo-1",
+  "timezone": "Asia/Shanghai",
+  "buildings": [
+    {
+      "buildingId": "a",
+      "label": "Alder Hall",
+      "sortOrder": 0
+    },
+    {
+      "buildingId": "b",
+      "label": "Birch Hall",
+      "sortOrder": 1
+    },
+    {
+      "buildingId": "c",
+      "label": "Cedar Hall",
+      "sortOrder": 2
+    },
+    {
+      "buildingId": "d",
+      "label": "Willow Hall",
+      "sortOrder": 3
+    }
+  ],
+  "floors": [
+    {
+      "floorId": "a1",
+      "buildingId": "a",
+      "label": "1F",
+      "sortOrder": 1,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "a2",
+      "buildingId": "a",
+      "label": "2F",
+      "sortOrder": 2,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "a3",
+      "buildingId": "a",
+      "label": "3F",
+      "sortOrder": 3,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "a4",
+      "buildingId": "a",
+      "label": "4F",
+      "sortOrder": 4,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "b1",
+      "buildingId": "b",
+      "label": "1F",
+      "sortOrder": 1,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "b2",
+      "buildingId": "b",
+      "label": "2F",
+      "sortOrder": 2,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "b3",
+      "buildingId": "b",
+      "label": "3F",
+      "sortOrder": 3,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "c1",
+      "buildingId": "c",
+      "label": "1F",
+      "sortOrder": 1,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "c2",
+      "buildingId": "c",
+      "label": "2F",
+      "sortOrder": 2,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "c3",
+      "buildingId": "c",
+      "label": "3F",
+      "sortOrder": 3,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "c4",
+      "buildingId": "c",
+      "label": "4F",
+      "sortOrder": 4,
+      "mapAssetPath": "/maps/demo/gallery.svg",
+      "viewBox": [
+        0,
+        0,
+        800,
+        500
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "d1",
+      "buildingId": "d",
+      "label": "1F",
+      "sortOrder": 1,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "d2",
+      "buildingId": "d",
+      "label": "2F",
+      "sortOrder": 2,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    },
+    {
+      "floorId": "d3",
+      "buildingId": "d",
+      "label": "3F",
+      "sortOrder": 3,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "demo-1"
+    }
+  ],
+  "places": [
+    {
+      "placeId": "window-nook",
+      "label": "Window nook",
+      "floorId": "a2",
+      "xNorm": 0.19,
+      "yNorm": 0.24,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "reading-lounge",
+      "label": "Reading lounge",
+      "floorId": "a2",
+      "xNorm": 0.74,
+      "yNorm": 0.27,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "long-table",
+      "label": "Long table",
+      "floorId": "a2",
+      "xNorm": 0.38,
+      "yNorm": 0.74,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "study-booths",
+      "label": "Study booths",
+      "floorId": "a2",
+      "xNorm": 0.84,
+      "yNorm": 0.75,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "garden-bench",
+      "label": "Garden bench",
+      "floorId": "a1",
+      "xNorm": 0.28,
+      "yNorm": 0.76,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "periodicals",
+      "label": "Periodicals",
+      "floorId": "a3",
+      "xNorm": 0.72,
+      "yNorm": 0.25,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "loft-desks",
+      "label": "Loft desks",
+      "floorId": "b2",
+      "xNorm": 0.26,
+      "yNorm": 0.21,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "the-alcove",
+      "label": "The alcove",
+      "floorId": "b2",
+      "xNorm": 0.76,
+      "yNorm": 0.81,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "blue-sofas",
+      "label": "Blue sofas",
+      "floorId": "b1",
+      "xNorm": 0.3,
+      "yNorm": 0.8,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "studio-tables",
+      "label": "Studio tables",
+      "floorId": "c2",
+      "xNorm": 0.37,
+      "yNorm": 0.74,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "sky-lounge",
+      "label": "Sky lounge",
+      "floorId": "c4",
+      "xNorm": 0.8,
+      "yNorm": 0.28,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    },
+    {
+      "placeId": "book-corner",
+      "label": "Book corner",
+      "floorId": "d2",
+      "xNorm": 0.74,
+      "yNorm": 0.23,
+      "mapRevision": "demo-1",
+      "status": "verified",
+      "sourceType": "demoFixture",
+      "sourceRef": "Original fictional layout"
+    }
+  ]
+}
