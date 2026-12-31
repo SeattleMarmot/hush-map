@@ -161,6 +161,10 @@ test-results/
 playwright-report/
 .DS_Store
 
-# Local bundles and shared demo entries
-release/
+# Only the reviewed, self-contained demo files belong in release.
+/release/*
+!/release/Hush.html
+!/release/Hush-room.mjs
+!/release/ThirdPartyNotices.txt
+!/release/同网扫码试填.command
 room-data/
