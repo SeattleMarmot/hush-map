@@ -98,7 +98,7 @@ export class DemoReportRepository implements ReportRepository {
     );
   }
   private async exclusive<T>(action: () => T): Promise<T> {
-    return globalThis.navigator?.locks
+    return typeof window !== "undefined" && window.navigator.locks
       ? navigator.locks.request(this.key, action)
       : action();
   }

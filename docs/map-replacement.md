@@ -1,0 +1,11 @@
+# Replace a schematic
+
+1. Confirm permission and intended audience first. Retain original plans, photos and permission records outside the repository. Draw a clean, original public schematic, omitting restricted spaces, routes, identifying details, external references, scripts and embedded images. Review the SVG itself.
+2. For another fictional layout, add a lowercase SVG under public/maps/demo. Set its floor's mapAssetPath and exact viewBox in src/data/campus.demo.json. Match the whole SVG including whitespace. The app fits the viewBox inside the available area. Clicks use the inverse screen transform and exclude outer margins.
+3. Retain stable IDs only for unchanged logical places. Update labels, floor references and integer sortOrder. Floors display in descending order. Bump the dataset revision and all floor and place revisions together. The previous local store remains isolated. Edit src/data/fixtures.ts to match any new fictional IDs.
+4. Review every pin on the new drawing before enabling reports. For SVG point (x,y), use xNorm = (x − minX) / width and yNorm = (y − minY) / height. Check marker spacing, edge labels and the intended public study area manually. The demo accepts any point inside the illustration bounds. It has no real eligibility polygons.
+5. Run all README checks and inspect both sizes. The JSON replacement test supplies a second manifest to the same application. It swaps Alder Hall 2F from 800 × 500 to 500 × 600 at origin (30,20), relabels it L2, moves window-nook to (0.33,0.39), adds 5F, reverses the floor array and verifies the saved report under demo-2. No UI edit or original file mutation is required.
+
+## A later, separately authorized pilot
+
+Check permissions, redraw and calibrate, independently verify eligible places and their provenance, then create a separate pilot dataset and adapter. Do not relabel or migrate demo observations or suggestions. Revalidate writes and timestamps on the server. Add durable storage, restricted access, rate limits, idempotency, moderation, abuse handling and an explicit retention policy. Keep secrets server-side. Review privacy and map safety before student testing. Test sound labels, the two-hour assumption and the 10–15 second target with consenting participants. A release requires separate approval.

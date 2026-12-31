@@ -49,7 +49,7 @@ export const campusSchema = z
         return false;
       }
     }),
-    buildings: z.array(building).min(1),
+    buildings: z.array(building).length(4),
     floors: z.array(floor).min(1),
     places: z.array(place),
   })
