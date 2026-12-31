@@ -1,5 +1,7 @@
 # Replace a schematic
 
+[上海校区地图接入清单与界面编号](changes-zh.md#上海校区地图接入清单)
+
 1. Confirm permission and intended audience first. Retain original plans, photos and permission records outside the repository. Draw a clean, original public schematic, omitting restricted spaces, routes, identifying details, external references, scripts and embedded images. Review the SVG itself.
 2. For another fictional layout, add a lowercase SVG under public/maps/demo. Set its floor's mapAssetPath and exact viewBox in src/data/campus.demo.json. Match the whole SVG including whitespace. The app fits the viewBox inside the available area. Clicks use the inverse screen transform and exclude outer margins.
 3. Retain stable IDs only for unchanged logical places. Update labels, floor references and integer sortOrder. Plans with the same sortOrder form one level and should share a label. Use a single record for the shared library drawing and leave unknown wings without a plan. Levels display in descending order. Wide fictional drawings in vertical wings rotate clockwise to fit. Normalized coordinates still refer to the original SVG. Bump the dataset revision and all floor and place revisions together. The previous local store remains isolated. Edit src/data/fixtures.ts to match any new fictional IDs.
@@ -8,4 +10,4 @@
 
 ## A later, separately authorized pilot
 
-Check permissions, redraw and calibrate, independently verify eligible places and their provenance, then create a separate pilot dataset and adapter. Do not relabel or migrate demo observations or suggestions. Revalidate writes and timestamps on the server. Add durable storage, restricted access, rate limits, idempotency, moderation, abuse handling and an explicit retention policy. Keep secrets server-side. Review privacy and map safety before student testing. Test sound labels, the two-hour assumption and the 10–15 second target with consenting participants. A release requires separate approval.
+Check permissions, redraw and calibrate, independently verify eligible places and their provenance, then create a separate pilot dataset and adapter. Do not relabel or migrate demo observations or suggestions. Revalidate writes and timestamps on the server. Add durable storage, restricted access, rate limits, idempotency, moderation, abuse handling and an explicit retention policy. Keep secrets server-side. Review privacy and map safety before student testing. Test sound labels, the two-hour assumption and both timing targets (5–10 seconds for a quick report and 30–60 seconds for a survey) with consenting participants. A release requires separate approval.

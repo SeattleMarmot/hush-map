@@ -1,32 +1,52 @@
-# Hush · Find your quiet
+# Hush · Find the right space for your day
 
-Cosmo Hacks 2026 · College+ · [Issue #3](https://github.com/SeattleMarmot/hush-map/issues/3)
+Cosmo Hacks 2026 · College+ · NYU Shanghai study-space demo
 
-Explore the NYU Shanghai library pilot with fictional noise reports. This prototype is local only. Every displayed noise level is simulated, including examples tagged Now. Other floors, building heights and connections are illustrative.
+**[中文版修改说明与界面标注](docs/changes-zh.md)** · [离线演示与同网试填](使用说明.md) · [上海校区地图接入清单](docs/changes-zh.md#上海校区地图接入清单)
 
-## Library pilot
+This branch is for team review while the Shanghai campus maps are being prepared. It builds on [the annotation prototype](https://github.com/SeattleMarmot/hush-map/tree/d3a3015cf1d76ec315e1febb6ee8bbb1a78c9f99). It preserves the campus model, six floor levels, library schematics, 20 spots and local suggestion flow. It adds activity-specific matching, quick reports, a blind survey and a separate room for small-group demos.
 
-Select Library 5F or 6F above the map. On Campus the compass and model place North at upper left and West at lower left. Floor plans keep north up, with N near the upper left and W near the lower left. The shared 5F library plan spans North and West. Its group study marker belongs to West. 6F covers the North study areas only. Select a pin or list row, choose a noise level and submit a demo report. Switch floors and return to check the saved count.
+**Demo assumptions.** Locations are illustrative. Outlet access, conversation policies, seating, example observations and weights are invented for testing. The campus inventory has not been verified. The Hush Index measures fit on a 0–100 scale. It cannot guarantee a seat or predict the probability of success. Use fictional input only.
 
-The [library maps](https://library.shanghai.nyu.edu/floor-map) and [library coverage statement](https://library.shanghai.nyu.edu/filming-and-photography-guideline) inform the orientation, zone names and relative placement. These original schematics omit private spaces and routing details. Pin positions, furniture and proportions are approximate and await on-site verification. No official images are bundled. A library quiet designation is never used to infer an observation. Only use invented data. The new library-demo-1 revision preserves prior local demo storage separately.
+## Open the packaged site
 
-## Run locally
+- Download this branch with **Code → Download ZIP**, extract it, and open [`release/Hush.html`](release/Hush.html) in Chrome for a self-contained demo. It needs no network or server. Data stays in this browser. The reset icon restores the examples after confirmation.
+- To try shared updates, use the room instructions below. The two modes never import each other’s observations.
+- [中文使用说明](使用说明.md) includes a short judging demo. The [data contract](docs/data-contract.md) records the scoring and aggregation decisions.
 
-Use Node 22.13+ (tested with 24.24) and npm 11. Use a browser with local storage enabled.
+## Walk through the product
+
+1. **Find a space** starts on Deep Focus. Switch to Individual Work, Group Discussion, Online Meeting or Take a Break to compare the top three. The campus highlights a match on hover or focus. Open a result to see a floor plan, supporting evidence, drawbacks and each factor’s value, source and weight. Use the Hush Index button for the method.
+2. **Explore map** lets you select a wing or floor, use arrow keys on the floor rail or switch between the model and floor plan. Ratings for Now and Typical stay separate. Pick a marker or list row to report noise, crowding and seat availability. In the local demo, Suggest a spot accepts a pin in a study region. Press Enter on the pin prompt, Home to cycle zones and arrows to adjust. Suggestions stay pending locally.
+3. **Campus survey** hides peer scores, pin meters, rating labels and distributions through submission. It also asks about light, multiple activities and optional distractions. The confirmation separates your rating from the distribution of other responses. Send participants to the survey directly to reduce prior exposure to ratings.
+
+The fragments `#find`, `#map`, `#survey`, `#map/n6-f` and `#survey/n6-f` also work in the standalone file. To use a spot-specific link in a room, append its fragment to the current room URL.
+
+## Optional shared demo
+
+The bundled host needs Node 22.13 or newer. It has no runtime package installation step. From the project root run one of the following.
+
+```sh
+node release/Hush-room.mjs
+node release/Hush-room.mjs --lan
+```
+
+The first command is loopback-only. The second enables same-network access on a trusted private IPv4 network. On macOS `release/同网扫码试填.command` starts the latter and opens a local host page with two QR codes. Keep the terminal open. Use the campus survey QR for first impressions and the quick-report QR for updates. Check shared rankings through the link on the host page. The default port is 4329. Set HUSH_PORT to change it. Stop with Control+C.
+
+Rooms begin without fictional observations and use the same illustrative facilities. The host saves reports in `release/room-data/`. Restarting reuses this file and rotates the link. To start another demo, stop the host and move that folder aside. Keep room data out of shared packages. Run only one host per data folder.
+
+This prototype uses HTTP, a random room link and per-place browser aliases. Anyone with the link and network access can read the room’s responses and submit. Clearing browser storage or using another browser can create a new alias. Neither the device count nor the confidence label establishes a count of distinct people. No public hosting, identity system, campus data import, microphone, GPS, third-party font calls or analytics are enabled. Do not use this setup for a real study.
+
+## Developer setup
+
+Use Node 22.13+ and npm 11. The browser tests use an installed Google Chrome.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the printed loopback URL, normally http://127.0.0.1:5173/. Use the same browser and port to see your saved demo. Reset demo in the header restores fixtures for the active revision after confirmation. A reload keeps reports. No account, location, recording, telemetry, external font request or remote database is needed.
-
-1. Choose a floor with the rail, arrow keys or dropdown. Tap N, E, S or W on the map or beside the floor selector to highlight one wing. All four outlines and the full list stay in place. Tap the same wing again or choose All to clear focus. Switching between Campus and Floor plan keeps the focus. Changing floors resets it. Gray wings give orientation only. Select one to see its coverage note. Pins require a mapped study area.
-2. On West Hall 2F, select Study booths, leave Now selected, choose a level and submit. Two initial reports become three. Repeat with another level to add an independent observation. The median may stay unchanged.
-3. Choose Typical and a time block to explore a separate history. West Hall 1F has an expired example, 3F an unknown example and 4F an empty example after reset.
-4. Suggest a spot accepts a demo pin and short description. The library plans limit pins to selected public study regions. Home cycles through those regions while the pin prompt is focused. Keyboard users can focus the pin prompt, press Enter and adjust with arrows. Leave personal details out. Pending suggestions stay local and never appear as verified markers.
-
-## Verify
+Vite prints its loopback URL. Production checks and packaging follow.
 
 ```sh
 npm run lint
@@ -36,21 +56,17 @@ npm run build
 npm run test:e2e
 ```
 
-Browser tests use installed Google Chrome, start a temporary build preview at 127.0.0.1:4173 and save desktop and mobile captures in .local/evidence/. To check an existing local preview, set HUSH_URL to its loopback URL. Use npm run preview to serve a completed build.
+The build produces a normal root-hosted Vite site in `dist/` and a self-contained file and room host in `release/`. Browser tests use a temporary preview on 127.0.0.1 port 4173 and disposable host data. HUSH_URL selects an existing preview and HUSH_RELEASE can select another extracted release folder.
 
-## Independent edits for a second contributor
+## Rebuild the annotated walkthrough
 
-Start from the same prototype revision on a separate local branch. Run the checks above before handing changes back.
+After `npm run build`, run `node scripts/review.mjs` with Chrome installed. It creates ten annotated figures in `docs/review/` from disposable browser sessions and a temporary loopback host. Room codes and links are removed before capture. The overlays never appear in the app.
 
-- `src/features/summary/Noise.tsx` contains the meter, freshness labels and summary presentation. Keep the five noise levels, time windows and sample counts intact.
-- `src/features/annotation/Report.tsx` contains report controls and confirmation copy. Keep callbacks, keyboard access and the existing saving and retry states intact.
-- `src/features/campus/Compass.tsx` contains the compass artwork. Keep the direction order and both orientations aligned with the map.
-- `docs/` contains the data and drawing guides. Keep examples fictional and leave source photos, campus plans and personal information out of the repository.
+## Project map
 
-Coordinate changes to shared styling, IDs, map revisions, normalized coordinates, storage or data contracts before editing them. No external services are required.
+- `src/data/campus.demo.json` owns floor coordinates and example facilities. `src/data/fixtures.ts` contains the fictional initial observations.
+- `src/domain/validation.ts`, `aggregation.ts` and `matching.ts` define the write checks, effective samples, fallbacks and weights.
+- `src/features/matching/Find.tsx`, `annotation/Report.tsx` and `campus/` implement recommendation, collection and exploration.
+- `scripts/package.mjs` embeds the local assets and bundles the optional host in `scripts/room.ts`. The room uses a separate adapter in `src/services/sharedRepository.ts`.
 
-## Architecture and scope
-
-React + TypeScript, Vite, SVG and CSS. The campus JSON defines stable IDs, per-floor assets, SVG viewBoxes and normalized points. The demo adapter validates writes and stored data with Zod. Each request appends at most one observation. Recent two-hour medians and typical time blocks are computed separately. See [data contract](docs/data-contract.md) and [map replacement](docs/map-replacement.md).
-
-An earlier team visualization informed the interaction design and general massing. The 2D map and stacked slices share an approximate outline in `src/features/campus/footprint.ts`. The stepped edges and slanted south wing are orientation cues. Individual floor boundaries await verification. The models, drawings, annotations and code here were made for this prototype. OpenAI Codex assisted in implementing the interface, fixtures, data pipeline, tests and documentation. The team still needs to review the code and design assumptions, verify terminology and usability with students, and disclose AI assistance in any later submission. The library demonstration is local. No live study or deployment has started.
+The original [library maps](https://library.shanghai.nyu.edu/floor-map) and [coverage statement](https://library.shanghai.nyu.edu/filming-and-photography-guideline) informed the team’s approximate 5F and 6F diagrams. No official images are bundled. See [map replacement](docs/map-replacement.md). A quiet designation never supplies an observation. The project builds on the team's earlier campus visualization. OpenAI Codex assisted with interface, fixtures, scoring, shared demo, tests and documentation. The team should review the implementation and disclose AI assistance as applicable.
