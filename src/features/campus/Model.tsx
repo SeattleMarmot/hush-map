@@ -3,7 +3,10 @@ import { Check } from "lucide-react";
 
 type Box = [number, number, number, number];
 type Pt = [number, number, number];
-const xy = ([x, y, z]: Pt) => [470 + (x - y) * 0.935, 126 + (x + y) * 0.43 - z];
+const xy = ([x, y, z]: Pt) => [
+  470 + (x - y) * 0.935,
+  76 + (x + y) * 0.53 - z * 0.74,
+];
 function face(...points: Pt[]) {
   return points.map((p) => xy(p).join(",")).join(" ");
 }
@@ -70,6 +73,13 @@ function Tree({ p, i }: { p: Pt; i: number }) {
 }
 function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
   const [x, y, w, d] = box;
+  // Keep the roof garden and skylights along the length of each wing.
+  if (d > w)
+    return (
+      <g transform="translate(940 0) scale(-1 1)">
+        <Roof box={[y, x, d, w]} z={z} index={index} />
+      </g>
+    );
   return (
     <>
       <BoxShape
@@ -79,7 +89,7 @@ function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
         colors={["#e2e5ee", "#fff", "#f5f6fc"]}
       />
       <BoxShape
-        box={[x + 16, y + 17, w * 0.55, d * 0.37]}
+        box={[x + 16, y + 10, w * 0.55, d * 0.37]}
         z={z + 2}
         h={10}
         colors={white}
@@ -87,14 +97,14 @@ function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
       {range(6).map((i) => (
         <BoxShape
           key={i}
-          box={[x + 21 + i * w * 0.082, y + 21, w * 0.065, d * 0.29]}
+          box={[x + 21 + i * w * 0.082, y + 13, w * 0.065, d * 0.29]}
           z={z + 12}
           h={2}
           colors={["#a9bdd0", "#91a6bc", "#6a809f"]}
         />
       ))}
       <BoxShape
-        box={[x + w * 0.76, y + 16, w * 0.13, d * 0.6]}
+        box={[x + w * 0.66, y + 19, w * 0.29, d * 0.48]}
         z={z + 2}
         h={4}
         colors={turf}
@@ -102,7 +112,7 @@ function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
       {range(4).map((i) => (
         <Tree
           key={i}
-          p={[x + w * 0.82, y + 23 + i * d * 0.14, z + 6]}
+          p={[x + w * (0.697 + i * 0.072), y + d * 0.49, z + 6]}
           i={index + i}
         />
       ))}
@@ -111,7 +121,7 @@ function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
           {range(3).map((i) => (
             <BoxShape
               key={i}
-              box={[x + 15, y + d - 24 - i * 9, w * 0.48, 5]}
+              box={[x + 15, y + d - 11 - i * 7, w * 0.48, 5]}
               z={z + 2}
               h={3}
               colors={white}
@@ -120,7 +130,7 @@ function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
         </>
       ) : (
         <BoxShape
-          box={[x + 15, y + d - 32, w * 0.54, 19]}
+          box={[x + 15, y + d - 26, w * 0.54, 15]}
           z={z + 2}
           h={5}
           colors={turf}
@@ -187,43 +197,92 @@ function Storey({
     </>
   );
 }
-// Four independent pads around a pocket garden. Geometry is illustrative.
-const pads: Box[] = [
-  [43, 252, 159, 147],
-  [41, 53, 173, 109],
-  [273, 50, 139, 160],
-  [265, 289, 168, 117],
+// Conceptual pinwheel around a shared court. The links imply continuity
+// only and carry no floor, entrance or navigation information.
+const wings: Box[] = [
+  [40, 152, 76, 278],
+  [40, 40, 278, 76],
+  [354, 40, 76, 278],
+  [152, 354, 278, 76],
+];
+const links: Box[][] = [
+  [[48, 116, 60, 36]],
+  [],
+  [[318, 48, 36, 60]],
+  [
+    [116, 362, 36, 60],
+    [362, 318, 60, 36],
+  ],
+];
+function Link({ box }: { box: Box }) {
+  const [x, y, w, d] = box;
+  return (
+    <g pointerEvents="none">
+      <BoxShape box={box} z={11} h={5} colors={white} />
+      <BoxShape
+        box={box}
+        z={16}
+        h={51}
+        colors={["#b4d1db", "url(#sky)", "url(#shade)"]}
+      />
+      {range(5).map((i) => (
+        <g key={i}>
+          <BoxShape
+            box={[x + (i * (w - 2)) / 4, y + d - 2, 2, 2]}
+            z={16}
+            h={51}
+            colors={white}
+          />
+          <BoxShape
+            box={[x + w - 2, y + (i * (d - 2)) / 4, 2, 2]}
+            z={16}
+            h={51}
+            colors={white}
+          />
+        </g>
+      ))}
+      <BoxShape box={box} z={67} h={6} colors={white} />
+      <polygon
+        points={surface([x + 4, y + 4, w - 8, d - 8], 73)}
+        fill="#ced9e8"
+      />
+    </g>
+  );
+}
+const garden: Pt[] = [
+  [140, 147, 16],
+  [167, 141, 16],
+  [209, 141, 16],
+  [285, 146, 16],
+  [321, 159, 16],
+  [143, 203, 16],
+  [143, 251, 16],
+  [151, 285, 16],
+  [313, 194, 16],
+  [325, 246, 16],
+  [197, 289, 16],
+  [268, 264, 16],
+  [292, 278, 16],
 ];
 const grove: Pt[] = [
-  [28, 204, 4],
-  [51, 202, 4],
-  [76, 200, 4],
-  [102, 191, 4],
-  [155, 199, 4],
-  [240, 58, 4],
-  [237, 81, 4],
-  [432, 120, 4],
-  [447, 145, 4],
-  [437, 167, 4],
-  [195, 234, 4],
-  [226, 209, 4],
-  [258, 222, 4],
-  [206, 261, 4],
-  [252, 263, 4],
-  [308, 246, 4],
-  [360, 235, 4],
-  [397, 246, 4],
-  [423, 236, 4],
-  [42, 418, 4],
-  [77, 432, 4],
-  [127, 421, 4],
-  [159, 427, 4],
-  [221, 355, 4],
-  [231, 385, 4],
-  [197, 434, 4],
-  [361, 431, 4],
-  [392, 439, 4],
-  [422, 429, 4],
+  [24, 358, 5],
+  [23, 389, 5],
+  [37, 449, 5],
+  [74, 450, 5],
+  [98, 448, 5],
+  [171, 450, 5],
+  [207, 450, 5],
+  [299, 450, 5],
+  [329, 449, 5],
+  [404, 448, 5],
+  [446, 404, 5],
+  [446, 379, 5],
+  [446, 302, 5],
+  [446, 231, 5],
+  [448, 207, 5],
+  [446, 136, 5],
+  [446, 105, 5],
+  [448, 63, 5],
 ];
 export function Model({
   preview,
@@ -239,12 +298,16 @@ export function Model({
   open: (f: Floor) => void;
 }) {
   const buildings = campus.buildings.map((b, index) => {
-    const box = pads[index],
+    const box = wings[index],
       floors = campus.floors
         .filter((f) => f.buildingId === b.buildingId)
         .reverse();
     const [x, y, w, d] = box;
-    const [left, top] = xy([x + w / 2, y + d / 2, floors.length * 31 + 65]);
+    const [left, top] = xy([
+      x + w * [0.5, 0.31, 0.5, 0.56][index],
+      y + d * [0.61, 0.5, 0.34, 0.83][index],
+      floors.length * 31 + [62, 69, 91, -22][index],
+    ]);
     return {
       ...b,
       index,
@@ -293,50 +356,40 @@ export function Model({
             <polyline points={face([0, i * 25, 3], [470, i * 25, 3])} />
           </g>
         ))}
-        {(
-          [
-            [14, 18, 206, 151],
-            [264, 17, 191, 201],
-            [17, 242, 195, 203],
-            [257, 277, 194, 164],
-            [61, 185, 90, 22],
-            [316, 228, 119, 27],
-          ] as Box[]
-        ).map((b, i) => (
-          <BoxShape key={i} box={b} z={3} h={2} colors={turf} />
+        <BoxShape box={[18, 18, 434, 434]} z={3} h={2} colors={turf} />
+        <BoxShape box={[33, 33, 404, 404]} z={5} h={6} colors={white} />
+        <BoxShape
+          box={[116, 116, 238, 238]}
+          z={11}
+          h={1}
+          colors={["#e4e6ee", "#fff", "#fff"]}
+        />
+        <BoxShape box={[132, 132, 206, 206]} z={12} h={2} colors={white} />
+        <BoxShape box={[153, 153, 159, 159]} z={14} h={2} colors={turf} />
+        {range(6).map((i) => (
+          <polygon
+            key={i}
+            points={surface([153 + i * 26.5, 153, 13.25, 159], 16)}
+            fill="#b6d3b1"
+          />
         ))}
-        <ellipse cx="470" cy="324" rx="86" ry="39" fill="#e0e4ef" />
-        <ellipse cx="470" cy="321" rx="72" ry="32" fill="white" />
-        <ellipse cx="470" cy="320" rx="62" ry="27" fill="#b4d9df" />
-        {grove.slice(0, 10).map((p, i) => (
+        {garden.map((p, i) => (
           <Tree key={i} p={p} i={i} />
         ))}
         {[1, 2, 0, 3].map((id) => {
           const { index, box, floors, active, buildingId } = buildings[id];
-          const [x, y, w, d] = box;
           return (
             <g key={buildingId}>
-              {id === 0 &&
-                grove.slice(10, 19).map((p, i) => <Tree key={i} p={p} i={i} />)}
-              <polygon
-                points={surface([x + 7, y - 5, w + 13, d + 12], 4)}
-                fill="#34376f"
-                opacity=".23"
-                filter="url(#blur)"
-              />
-              <BoxShape
-                box={[x - 7, y - 7, w + 14, d + 14]}
-                z={5}
-                h={6}
-                colors={white}
-              />
+              {links[id].map((bridge, i) => (
+                <Link key={i} box={bridge} />
+              ))}
               {floors.map((f, i) => {
                 const selected = f.floorId === current.floorId;
                 const lift = active
                   ? i > floors.indexOf(current)
-                    ? 28
+                    ? 22
                     : selected
-                      ? 14
+                      ? 11
                       : 0
                   : 0;
                 return (
@@ -363,7 +416,7 @@ export function Model({
             </g>
           );
         })}
-        {grove.slice(19).map((p, i) => (
+        {grove.map((p, i) => (
           <Tree key={i} p={p} i={i} />
         ))}
       </svg>
