@@ -48,7 +48,50 @@ export function rawFiles(s: Snapshot): Record<RawFile, string> {
 }
 export function writeFiles(dir: string, s: Snapshot) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const files = { ...rawFiles(s), ...analysisFiles(s) };
+  const files = {
+    ...rawFiles(s),
+    ...analysisFiles(s),
+    Feedback: csv(
+      [
+        "feedback_id",
+        "map_revision",
+        "place_id",
+        "topic",
+        "message",
+        "created",
+        "resolved",
+        "source",
+      ],
+      s.tickets.map((t) => [
+        t.id,
+        t.revision,
+        t.placeId,
+        t.topic,
+        t.message,
+        t.created,
+        t.resolved,
+        t.source,
+      ]),
+    ),
+    AreaHistory: csv(
+      [
+        "place_id",
+        "floor_id",
+        "map_revision",
+        "decision",
+        "target_id",
+        "reviewed_at",
+      ],
+      s.history.map((r) => [
+        r.id,
+        r.floor,
+        r.revision,
+        r.action,
+        r.target,
+        r.at,
+      ]),
+    ),
+  };
   for (const [name, content] of Object.entries(files))
     writeFileSync(dir + "/" + name + ".csv", content, { mode: 0o600 });
   console.log(

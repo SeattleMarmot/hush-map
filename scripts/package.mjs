@@ -85,6 +85,19 @@ if (central) {
       .replace("connect-src 'none'", "connect-src 'self'")
       .replace("Offline demo", "Shared demo"),
   );
+  const desk = await build({
+    entryPoints: ["src/collection/ReviewDesk.tsx"],
+    bundle: true,
+    platform: "browser",
+    format: "iife",
+    minify: true,
+    write: false,
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  writeFileSync(
+    ".local/review.html",
+    `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'"><title>Hush · 团队审核</title><style>${read("src/collection/review.css")}</style></head><body><div id="root"></div><script>window.hushOffline=${data};</script><script>${desk.outputFiles[0].text.replaceAll("</script", "<\\/script")}</script></body></html>`,
+  );
   await build({
     entryPoints: ["scripts/collection/main.ts"],
     bundle: true,

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
+import { queue } from "./review";
 import { openStore } from "./store";
 
 const host = "127.0.0.1";
@@ -23,10 +24,12 @@ async function body(req: IncomingMessage) {
     return;
   }
 }
-export function serve(port: number, dir: string, html: string) {
+export function serve(port: number, dir: string, html: string, desk: string) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const store = openStore(dir + "/demo.sqlite");
   const secret = randomBytes(32).toString("hex");
+  let pass = "",
+    expires = 0;
   let origin = "",
     reset = 0,
     used = 0;
@@ -55,15 +58,43 @@ export function serve(port: number, dir: string, html: string) {
           return finish(403);
         if (req.method === "GET" && req.url === "/")
           return finish(200, html, "text/html");
-        const team = req.url === "/team/snapshot" || req.url === "/team/review";
+        if (req.method === "GET" && req.url === "/review")
+          return finish(200, desk, "text/html");
+        const team = [
+          "/team/pass",
+          "/team/queue",
+          "/team/decision",
+          "/team/snapshot",
+          "/team/review",
+        ].includes(req.url ?? "");
         if (team) {
           const actual = Buffer.from(req.headers.authorization ?? "");
-          const expected = Buffer.from("Bearer " + secret);
-          if (
-            actual.length !== expected.length ||
-            !timingSafeEqual(actual, expected)
-          )
-            return finish(401);
+          const matches = (value: string) => {
+            const expected = Buffer.from("Bearer " + value);
+            return (
+              actual.length === expected.length &&
+              timingSafeEqual(actual, expected)
+            );
+          };
+          const owner = matches(secret);
+          const reviewer = pass !== "" && Date.now() < expires && matches(pass);
+          if (!owner && !reviewer) return finish(401);
+          if (req.url === "/team/queue" && req.method === "GET")
+            return finish(
+              200,
+              JSON.stringify(queue(store.snapshot())),
+              "application/json",
+            );
+          if (!owner && req.url !== "/team/decision") return finish(403);
+          if (req.url === "/team/pass" && req.method === "POST") {
+            pass = randomBytes(16).toString("hex");
+            expires = Date.now() + 1800000;
+            return finish(
+              200,
+              JSON.stringify({ pass, url: origin + "/review" }),
+              "application/json",
+            );
+          }
           if (req.url === "/team/snapshot" && req.method === "GET")
             return finish(
               200,
@@ -73,7 +104,12 @@ export function serve(port: number, dir: string, html: string) {
         }
         if (
           req.method !== "POST" ||
-          !(req.url === "/api/observations" || req.url === "/team/review")
+          ![
+            "/api/feedback",
+            "/api/observations",
+            "/team/review",
+            "/team/decision",
+          ].includes(req.url ?? "")
         )
           return finish(404);
         if (!team) {
@@ -94,6 +130,8 @@ export function serve(port: number, dir: string, html: string) {
         if (Number(req.headers["content-length"]) > 2048) return finish(413);
         const input = await body(req);
         if (input === undefined) return finish(400);
+        if (req.url === "/api/feedback") return finish(store.feedback(input));
+        if (req.url === "/team/decision") return finish(store.decide(input));
         if (team) {
           const result = review.safeParse(input);
           return finish(
@@ -142,7 +180,7 @@ export async function teamRequest(dir: string, action?: string, id?: string) {
       ":" +
       key.port +
       "/team/" +
-      (action ? "review" : "snapshot"),
+      (action === "pass" ? "pass" : action ? "review" : "snapshot"),
     {
       method: action ? "POST" : "GET",
       redirect: "error",

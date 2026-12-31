@@ -326,3 +326,25 @@ test("a zoomed 6F area opens the right close-up and returns to zoom", async ({
   await expect(p.locator("form h2")).toHaveText("Library D");
   await expect(p.locator(".groupHit,.wingZone,.model")).toHaveCount(0);
 });
+
+test("optional feedback stays separate from the offline questionnaire", async ({
+  page: p,
+}) => {
+  await p.goto(file);
+  const btn = (name: string) => p.getByRole("button", { name, exact: true });
+  await btn("Feedback / Report an issue").click();
+  await p.getByLabel("Topic").selectOption("Something broke");
+  await p.locator("textarea").fill("Demo\nzoom issue");
+  await btn("Save feedback locally").click();
+  await btn("Back to check-in").click();
+  await p.goto(file + "#export");
+  await p.reload();
+  await p.locator("summary").click();
+  for (const kind of ["Feedback", "Observations"]) {
+    const dl = p.waitForEvent("download");
+    await btn(kind + ".csv").click();
+    const result = await readFile(await (await dl).path(), "utf8");
+    if (kind === "Feedback") expect(result).toContain("Demo zoom issue");
+    else expect(result.trim().split("\r\n")).toHaveLength(1);
+  }
+});

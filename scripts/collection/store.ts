@@ -1,3 +1,4 @@
+import { reviewStore, type Ticket, type Decision } from "./review";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -35,6 +36,8 @@ export type Observation = {
   status: "included" | "short_repeat" | "excluded";
 };
 export type Snapshot = {
+  tickets: Ticket[];
+  history: Decision[];
   places: PlaceRow[];
   observations: Observation[];
   asOf: string;
@@ -90,6 +93,7 @@ export function openStore(
     ) STRICT;
     CREATE TABLE IF NOT EXISTS removals(request_id TEXT PRIMARY KEY, removed_at TEXT NOT NULL) STRICT;
   `);
+  const reviewData = reviewStore(db, library);
   function transaction<T>(fn: () => T) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -105,6 +109,7 @@ export function openStore(
     db.prepare("DELETE FROM observations WHERE submitted_at<=?").run(
       iso(now - week),
     );
+    db.prepare("DELETE FROM feedback WHERE created<=?").run(iso(now - week));
     db.prepare("DELETE FROM removals WHERE removed_at<=?").run(iso(now - week));
   }
   try {
@@ -171,6 +176,8 @@ export function openStore(
     let inserted = false;
     const status = transaction(() => {
       expire(now);
+      if (db.prepare("SELECT 1 FROM feedback WHERE id=?").get(r.reportId))
+        return 409;
       const previous = db
         .prepare("SELECT digest FROM observations WHERE request_id=?")
         .get(r.reportId);
@@ -229,12 +236,19 @@ export function openStore(
       `,
         )
         .all() as Observation[];
-      return { places, observations, asOf: iso(now) };
+      return { places, observations, ...reviewData.read(), asOf: iso(now) };
     });
   }
   function review(action: "exclude" | "remove", id: string) {
     return transaction(() => {
       const now = iso(clock());
+      if (
+        action === "remove" &&
+        db.prepare("DELETE FROM feedback WHERE id=?").run(id).changes
+      ) {
+        db.prepare("INSERT INTO removals VALUES(?,?)").run(id, now);
+        return 204;
+      }
       if (!db.prepare("SELECT 1 FROM observations WHERE request_id=?").get(id))
         return 404;
       if (action === "exclude")
@@ -248,6 +262,14 @@ export function openStore(
   }
   return {
     submit,
+    feedback: (input: unknown) =>
+      transaction(() => {
+        const now = clock();
+        expire(now);
+        return reviewData.feedback(input, iso(now));
+      }),
+    decide: (input: unknown) =>
+      transaction(() => reviewData.decide(input, iso(clock()))),
     snapshot,
     review,
     sweep: () => {

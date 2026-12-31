@@ -1,6 +1,14 @@
 # Issue 5 · 5F / 6F 本机集中问卷
 
-本分支以 `86ac78f` 为基线。仅使用虚构答案和待核实示意分区。保留校园总览、放大选点、两道题与独立离线文件。下面的旧版 Hush、同网房间及其说明与本服务相互独立，不用于采集。
+本分支从集中问卷 `1d08b66` 继续，保留 `86ac78f` 的地图和两道题。仅使用虚构答案和待核实示意分区。保留校园总览、放大选点、两道题与独立离线文件。下面的旧版 Hush、同网房间及其说明与本服务相互独立，不用于采集。
+
+## 连续填写与团队审核
+
+- 每条先保存再显示本次没有填写的其他区域。点名称继续，点 Another time here 补同一地点的另一个 Typical 时段，点 Done 直接结束。不要求填满。填过的区域只在当前标签页内记忆，刷新或结束后清空提示记录，不影响已保存的答案。
+- 重点区域由方舟和 Sarah 共同确定。当前 [priority.json](src/collection/priority.json) 留空，确认后按地图版本配置地点 ID 数组并重新构建。例如 `{"library-demo-1":["n505"]}` 仅示范语法。重点区优先，其次同层，不使用其他人的填写记录排序。
+- Feedback / Report an issue 独立于两道题，可跳过。仅用虚构内容。离线反馈仅保存在当前浏览器，Done 后可单独导出。要在团队端看到反馈，请使用下方集中版。
+- 启动服务后，在同目录第二个终端执行 `npm run review`，在[本机审核页](http://127.0.0.1:4195/review)输入生成的临时码。30 分钟有效，重新生成或重启服务会令旧码失效。不要复制到聊天、截图、仓库或网址中。使用后退出。此码仅供可信本机测试。
+- 逐区查看候选区、异常提示和反馈，登记保留、建议并入同层参考区域、建议独立成区、无效或重新复核。审核历史保留原意见，不更改原始记录或当前统计。正式地图编辑与发布另行处理。未加入覆盖地图、自动补采任务或周末问题。
 
 ## 两分钟本机验收
 
@@ -12,7 +20,7 @@ npm run collection
 
 1. 打开 [本机问卷](http://127.0.0.1:4195/)，保持终端运行。仅绑定 IPv4 回环地址。端口被占用时可用 `COLLECTION_PORT=4196 npm run collection`。不要用文件方式打开服务版构建产物。
 2. 在两个独立浏览器窗口或配置文件中分别填写虚构内容。试用 5F → Group study rooms → Now 和 6F → Library F → Typical → Morning。每次回答噪声和拥挤两题，可有一项 Not sure。可另试 Add a pin，点同一虚线分区会使用同一地点编号。
-3. 另开终端，进入同一仓库后执行 `npm run team`。它用当前本机操作员的临时密钥取得同一个事务快照，刷新 `.local/collection-demo/exports/` 的 Places、Observations、Coverage、Summary 四份 CSV。前两份用于核对原始记录，后两份用于找缺口。浏览器没有这些权限。不要分享密钥、数据库或导出目录。
+3. 另开终端，进入同一仓库后执行 `npm run team`。它用当前本机操作员的临时密钥取得同一个事务快照，刷新 `.local/collection-demo/exports/` 的 Places、Observations、Coverage、Summary、Feedback、AreaHistory 六份 CSV。参与者不能获取这些文件。不要分享密钥、数据库或导出目录。
 4. 在服务终端按 Control+C 停止，再运行 `npm run collection`，重新导出确认数据仍在。测试和模拟命令不会写入这份库。若提示保存未确认，请保留当前标签页，不改答案，点 Retry。
 5. 测试排除可用 `npm run team -- exclude RECEIPT`，删除单条模拟记录用 `npm run team -- remove RECEIPT`。将 RECEIPT 替换为成功页的 32 位回执。删除不可撤销。操作后重新导出并清理旧副本。
 
@@ -49,7 +57,7 @@ For the next drawing pass, edit [demo-groups.json](src/collection/demo-groups.js
 
 Choose Now for the current Shanghai time or Typical and one explicit time block. Answer both questions. One “Not sure” is allowed and exports as a blank. Changing the visit or time block clears ratings. Submit, then choose Add another spot or Done.
 
-After Done, expand Demo CSV exports. To reopen the export screen without another entry, open the same file with `#export` appended to its URL and reload. Join the files by `place_id`, `floor_id` and `map_revision`. Only Now rows include an observation timestamp. Both timestamps are UTC. Time blocks use Asia/Shanghai. No student identity is collected. A separate local storage namespace isolates these simulated entries. Anyone with access to that browser profile can read them. Moving the file or clearing browser data may make the records inaccessible.
+After each save, try another area, add another time or choose Done. After Done, expand Demo CSV exports. Feedback is kept separate from ratings. To reopen the export screen without another entry, open the same file with `#export` appended to its URL and reload. Join the files by `place_id`, `floor_id` and `map_revision`. Only Now rows include an observation timestamp. Both timestamps are UTC. Time blocks use Asia/Shanghai. No student identity is collected. A separate local storage namespace isolates these simulated entries. Anyone with access to that browser profile can read them. Moving the file or clearing browser data may make the records inaccessible.
 
 Rebuild with `npm ci` then `npm run build:library`. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:library` (installed Chrome). The last command opens the bundled file offline using temporary browser profiles. OpenAI Codex assisted with this experimental entry and its tests.
 

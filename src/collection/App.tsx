@@ -1,3 +1,5 @@
+import { FeedbackButton } from "./FeedbackButton";
+import { remaining } from "./followup";
 import { createRoot } from "react-dom/client";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -67,15 +69,19 @@ function Options<T extends string | number | null>({
 }
 
 function CheckIn({
+  anotherTime,
   place,
   back,
   complete,
 }: {
+  anotherTime: boolean;
   place: Spot;
   back: () => void;
   complete: (id: string) => void;
 }) {
-  const [fields, set] = useState<Partial<Answers>>({});
+  const [fields, set] = useState<Partial<Answers>>(
+    anotherTime ? { reportType: "typical" } : {},
+  );
   const { reportType, timeBlock, noiseLevel, crowd } = fields;
   const [error, fail] = useState("");
   const [sending, setSending] = useState(false);
@@ -205,7 +211,7 @@ function CheckIn({
 }
 function Exports() {
   const [failed, fail] = useState(false);
-  function download(kind: "Places" | "Observations") {
+  function download(kind: "Places" | "Observations" | "Feedback") {
     try {
       const csv = adapter.exportCsv!(kind);
       const link = document.createElement("a");
@@ -226,7 +232,7 @@ function Exports() {
       <p>
         Local test files only. This browser’s simulated entries are included.
       </p>
-      {(["Places", "Observations"] as const).map((kind) => (
+      {(["Places", "Observations", "Feedback"] as const).map((kind) => (
         <button key={kind} onClick={() => download(kind)}>
           <Download size={15} />
           {kind}.csv
@@ -246,6 +252,9 @@ function App() {
   const [preview, hover] = useState<number>();
   const [level, setLevel] = useState(levels[0]);
   const [wing, focusWing] = useState<string>();
+  const [saved, setSaved] = useState(new Set<string>());
+  const [anotherTime, repeat] = useState(false);
+  const [expanded, expand] = useState(false);
   const [receipt, setReceipt] = useState("");
   const [place, select] = useState<Spot>();
   const [view, show] = useState<"campus" | "pick" | "form" | "thanks" | "done">(
@@ -271,7 +280,17 @@ function App() {
   const available = spots.filter((p) =>
     level.plans.some((f) => f.floorId === p.floorId),
   );
+  const options = place ? remaining(spots, saved, place) : [];
+  function suggest(next: Spot) {
+    setLevel(
+      levels.find((l) => l.plans.some((f) => f.floorId === next.floorId))!,
+    );
+    repeat(false);
+    select(next);
+    show("form");
+  }
   function pick(id: string) {
+    repeat(false);
     const spot = catalog.find(
       (p) =>
         p.placeId === id && level.plans.some((f) => f.floorId === p.floorId),
@@ -337,10 +356,11 @@ function App() {
             <p>Campus schematic · Locations pending verification</p>
           </section>
         )}
-        {(view === "pick" || view === "form") && (
+        {(view === "pick" || view === "form" || view === "thanks") && (
           <section
             className="atlas detail"
             aria-label="Library floor plan"
+            hidden={view === "thanks"}
             inert={view !== "pick"}
           >
             {view === "pick" && (
@@ -452,9 +472,12 @@ function App() {
             </>
           ) : view === "form" && place ? (
             <CheckIn
+              anotherTime={anotherTime}
               place={place}
               back={back}
               complete={(id) => {
+                setSaved((prev) => new Set(prev).add(place.placeId));
+                expand(false);
                 setReceipt(id);
                 show("thanks");
               }}
@@ -462,25 +485,75 @@ function App() {
           ) : (
             <div className="finish">
               <CheckCircle2 size={40} />
-              {view === "thanks" ? (
+              {view === "thanks" && place ? (
                 <>
                   <h2>Thanks for sharing!</h2>
-                  {central ? (
-                    <p>
-                      Saved on the local test server.
-                      <br />
-                      Receipt{" "}
-                      <code style={{ overflowWrap: "anywhere" }}>
-                        {receipt}
-                      </code>
+                  <p className="lastSpot">
+                    {place.floor} · {place.label} · {place.markerLabel}
+                  </p>
+                  <p className="savedLine">
+                    {central
+                      ? "Saved on the local test server."
+                      : "Your demo entry was saved in this browser."}
+                  </p>
+                  {central && (
+                    <p className="receipt">
+                      Receipt <code>{receipt}</code>
                     </p>
-                  ) : (
-                    <p>Your demo entry was saved in this browser.</p>
                   )}
-                  <button className="action" onClick={back}>
-                    Add another spot
-                  </button>
-                  <button className="doneButton" onClick={() => show("done")}>
+                  {options.length > 0 && (
+                    <section className="optionalSpots" aria-label="Other areas">
+                      <h3>Know any of these areas?</h3>
+                      <p>Optional · Only add places you’ve used.</p>
+                      <div className="spots">
+                        {options
+                          .slice(0, expanded ? options.length : 3)
+                          .map((p) => (
+                            <button
+                              key={p.placeId}
+                              data-suggest={p.placeId}
+                              onClick={() => suggest(p)}
+                            >
+                              <b>
+                                {p.floor} · {p.direction}
+                              </b>
+                              <span>{p.label}</span>
+                              <ChevronRight size={16} />
+                            </button>
+                          ))}
+                      </div>
+                      {options.length > 3 && (
+                        <button
+                          className="showAreas"
+                          aria-expanded={expanded}
+                          onClick={() => expand(!expanded)}
+                        >
+                          {expanded
+                            ? "Show fewer"
+                            : "See all " + options.length + " other areas"}
+                        </button>
+                      )}
+                    </section>
+                  )}
+                  <div className="continueOptions">
+                    <button onClick={back}>Add another spot</button>
+                    <button
+                      onClick={() => {
+                        repeat(true);
+                        show("form");
+                      }}
+                    >
+                      Another time here
+                    </button>
+                  </div>
+                  <button
+                    className="action"
+                    onClick={() => {
+                      select(undefined);
+                      setSaved(new Set());
+                      show("done");
+                    }}
+                  >
                     Done
                   </button>
                 </>
@@ -498,6 +571,12 @@ function App() {
           )}
         </div>
       </div>
+      <FeedbackButton
+        key={view}
+        place={place}
+        revision={campus.mapRevision}
+        adapter={adapter}
+      />
     </div>
   );
 }

@@ -7,8 +7,11 @@ import { resolve } from "node:path";
 const cli = resolve(".local/collector.mjs");
 const evidence = resolve(".local/multi");
 mkdirSync(evidence, { recursive: true });
-const cwd = mkdtempSync(evidence + "/run-");
-const root = cwd + "/.local/collection-demo";
+let cwd: string, root: string;
+test.beforeEach(() => {
+  cwd = mkdtempSync(evidence + "/run-");
+  root = cwd + "/.local/collection-demo";
+});
 let child: ChildProcess;
 async function start() {
   const proc = spawn(process.execPath, [cli, "serve"], {
@@ -299,6 +302,129 @@ test("two Chrome processes, lost acknowledgement, private exports and restart", 
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(browsers.map((b) => b.close()));
+    await stop();
+  }
+});
+
+test("optional feedback, other areas, review permissions and durable decisions", async ({
+  request,
+}) => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const url = await start();
+    const student = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const team = await browser.newPage({
+      viewport: { width: 1300, height: 925 },
+    });
+    const errors: string[] = [];
+    for (const p of [student, team])
+      p.on("pageerror", (e) => errors.push(e.message));
+    await student.goto(url);
+    await button(student, "5F").tap();
+    await button(student, "Zoom in").tap();
+    await button(student, "Add a pin").tap();
+    await student.locator("[data-area=pending-n5-04]").tap();
+    await answer(student, "visit", "Now");
+    await answer(student, "noise", "Very quiet");
+    await button(student, "Feedback / Report an issue").tap();
+    await student.locator("select[name=topic]").selectOption("Map or area");
+    await student
+      .locator("textarea")
+      .fill("The row of tables beside the window looks like one area.");
+    await capture(student, "feedback");
+    await button(student, "Send feedback").tap();
+    await button(student, "Back to check-in").tap();
+    await expect(student.locator(".noise input:checked")).toHaveCount(1);
+    await answer(student, "crowd", "Busy");
+    await button(student, "Submit demo").tap();
+    await button(student, "Add another spot").tap();
+    await expect(student.locator(".detailFrame")).toHaveAttribute(
+      "data-zoom",
+      "1.6",
+    );
+    await student.locator("[data-place=n505]").tap();
+    await answer(student, "visit", "Typical");
+    await answer(student, "slot", "Morning");
+    await answer(student, "noise", "Very quiet");
+    await answer(student, "crowd", "Busy");
+    await button(student, "Submit demo").tap();
+    await expect(student.locator("[data-suggest]")).toHaveCount(3);
+    await capture(student, "other-areas");
+    await button(student, "See all 7 other areas").tap();
+    await expect(student.locator("[data-suggest=n505]")).toHaveCount(0);
+    await student.locator("[data-suggest=n6-f]").tap();
+    await expect(student.locator(".where")).toContainText("6F · N");
+    await expect(student.locator("input:checked")).toHaveCount(0);
+    await answer(student, "visit", "Now");
+    await answer(student, "noise", "Soft talk");
+    await answer(student, "crowd", "Busy");
+    await button(student, "Submit demo").tap();
+    await button(student, "Another time here").tap();
+    await expect(
+      student.locator(
+        ".slot input:checked,.crowd input:checked,.noise input:checked",
+      ),
+    ).toHaveCount(0);
+    await expect(student.locator(".where")).toContainText("6F · N");
+    await answer(student, "slot", "Morning");
+    await answer(student, "noise", "Soft talk");
+    await answer(student, "crowd", "Full");
+    await button(student, "Submit demo").tap();
+    await button(student, "Done").tap();
+    await button(student, "Start again").tap();
+    expect((await request.get(url + "/api/feedback")).status()).toBe(404);
+    expect((await request.get(url + "/team/queue")).status()).toBe(401);
+    expect(
+      (await request.post(url + "/team/decision", { data: {} })).status(),
+    ).toBe(401);
+    expect((await request.post(url + "/team/pass")).status()).toBe(401);
+    const issuePass = () =>
+      execFileSync(process.execPath, [cli, "review"], { cwd, encoding: "utf8" })
+        .trim()
+        .split("\n")
+        .at(-1)!;
+    const pass = issuePass();
+    const headers = { Authorization: "Bearer " + pass };
+    expect(
+      (await request.get(url + "/team/snapshot", { headers })).status(),
+    ).toBe(403);
+    await team.goto(url + "/review");
+    await team.getByLabel("临时码").fill(pass);
+    await button(team, "进入审核").click();
+    await team.getByRole("button", { name: /候选区 · / }).click();
+    await expect(
+      team.getByText(
+        "The row of tables beside the window looks like one area.",
+      ),
+    ).toBeVisible();
+    await team.getByLabel("审核意见").selectOption("merge/n505");
+    await capture(team, "team-review");
+    await button(team, "记录意见").click();
+    await expect(team.getByText("当前没有需要检查的区域。")).toBeVisible();
+    await team.getByRole("button", { name: /反馈 · / }).click();
+    await button(team, "标为已处理").click();
+    await expect(button(team, "重新打开")).toBeVisible();
+    await capture(team, "inbox");
+    issuePass();
+    expect((await request.get(url + "/team/queue", { headers })).status()).toBe(
+      401,
+    );
+    await stop();
+    await start();
+    execFileSync(process.execPath, [cli, "export"], { cwd });
+    const exported = (name: string) =>
+      readFileSync(root + "/exports/" + name + ".csv", "utf8");
+    expect(exported("Feedback")).toContain(",1,demo");
+    expect(exported("AreaHistory")).toContain(",merge,n505,");
+    expect(exported("Observations")).not.toContain("window looks");
+    expect(exported("Observations")).toContain(",pending-n5-04,library-5,");
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
     await stop();
   }
 });
