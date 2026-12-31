@@ -1,5 +1,5 @@
-import type { Campus, Floor } from "../../domain/types";
-import { floorsFor } from "../../domain/layout";
+import type { Campus } from "../../domain/types";
+import { floorsFor, type Level } from "../../domain/layout";
 
 type Box = [number, number, number, number];
 type Pt = [number, number, number];
@@ -290,24 +290,22 @@ export function Model({
   current,
   wing,
   choose,
-  open,
 }: {
-  preview?: string;
+  preview?: number;
   campus: Campus;
-  current: Floor;
-  wing: string;
+  current: Level;
+  wing?: string;
   choose: (id: string) => void;
-  open: (f: Floor) => void;
 }) {
   const buildings = campus.buildings.map((b) => {
-    const index = ["W", "N", "E", "S"].indexOf(b.direction);
+    const index = ["N", "E", "S", "W"].indexOf(b.direction);
     const box = wings[index],
       floors = floorsFor(campus, b.buildingId).reverse();
     const [x, y, w, d] = box;
     const [left, top] = xy([
-      x + w * [0.5, 0.31, 0.5, 0.56][index],
-      y + d * [0.61, 0.5, 0.34, 0.83][index],
-      floors.length * 31 + [62, 23, 91, -22][index],
+      x + w * [0.5, 0.74, 0.5, 0.34][index],
+      y + d * [0.61, 0.5, 0.56, 0.83][index],
+      floors.length * 31 + [54, 70, 37, -60][index],
     ]);
     return {
       ...b,
@@ -382,29 +380,34 @@ export function Model({
             (b) => b.index === id,
           )!;
           return (
-            <g key={buildingId}>
+            <g
+              key={buildingId}
+              data-direction={
+                campus.buildings.find((b) => b.buildingId === buildingId)
+                  ?.direction
+              }
+              className={active ? "focusedWing" : ""}
+            >
               {links[id].map((bridge, i) => (
                 <Link key={i} box={bridge} />
               ))}
               {floors.map((f, i) => {
-                const selected = f.floorId === current.floorId;
-                const lift = floors.includes(current)
-                  ? i > floors.indexOf(current)
-                    ? 22
-                    : selected
-                      ? 11
-                      : 0
-                  : 0;
+                const onLevel = f.sortOrder === current.order;
+                const selected = onLevel && (!wing || active);
+                const at = floors.findIndex(
+                  (layer) => layer.sortOrder === current.order,
+                );
+                const lift = at >= 0 ? (i > at ? 22 : onLevel ? 11 : 0) : 0;
                 return (
                   <g
                     className={
                       "slice " +
                       (selected ? "chosen" : "") +
-                      (preview === f.floorId ? " preview" : "")
+                      (preview === f.sortOrder ? " preview" : "")
                     }
                     style={{ translate: "0 " + -lift + "px" }}
                     key={f.floorId}
-                    onClick={() => (active ? open(f) : choose(buildingId))}
+                    onClick={() => choose(buildingId)}
                   >
                     <Storey
                       box={box}
@@ -416,6 +419,16 @@ export function Model({
                   </g>
                 );
               })}
+              {active && !floors.some((f) => f.sortOrder === current.order) && (
+                <polygon
+                  pointerEvents="none"
+                  points={surface(box, 11 + 31 * floors.length + 3)}
+                  fill="#7450db28"
+                  stroke="#6842df"
+                  strokeWidth="4"
+                  strokeDasharray="9 5"
+                />
+              )}
             </g>
           );
         })}
@@ -430,7 +443,13 @@ export function Model({
           data-pad={b.index}
           style={{
             left: b.left / 9.4 + "%",
-            top: (b.top - (b.active ? 26 : 0)) / 6.1 + "%",
+            top:
+              (b.top -
+                (b.floors.some((f) => f.sortOrder === current.order)
+                  ? 22
+                  : 0)) /
+                6.1 +
+              "%",
           }}
           aria-label={b.label}
           aria-pressed={b.active}

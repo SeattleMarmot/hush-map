@@ -26,7 +26,6 @@ async function widthOK(p: Page) {
   ).toBe(true);
 }
 async function openDemoFloor(p: Page) {
-  await p.getByLabel("Building", { exact: true }).selectOption("a");
   await p
     .locator(".rail button")
     .filter({ hasText: /^(2F|L2)$/ })
@@ -55,7 +54,7 @@ async function contrast(p: Page) {
     ),
   ).toEqual([]);
 }
-test("building → floor → report → persisted map and list", async ({
+test("floor → wing → report → persisted map and list", async ({
   page: p,
   isMobile,
 }) => {
@@ -68,10 +67,13 @@ test("building → floor → report → persisted map and list", async ({
   await boot(p);
   await shot(p, "01-overview");
   await tap(btn(p, "North Hall"));
-  await expect(p.locator(".row").first()).toContainText("Loft desks");
+  await expect(p.locator(".row[data-highlight]").first()).toContainText(
+    "Loft desks",
+  );
   await tap(btn(p, "West Hall"));
-  await tap(btn(p, "2F"));
-  await expect(p.locator(".marker")).toHaveCount(4);
+  await tap(btn(p, "Floor plan"));
+  await expect(p.locator(".marker")).toHaveCount(8);
+  await expect(p.locator('.paper[data-floor="a2"] .marker')).toHaveCount(4);
   await shot(p, "02-floor");
   const t = Date.now();
   await tap(btn(p, "Study booths, Loud"));
@@ -125,8 +127,11 @@ test("keyboard, floor isolation, reduced motion, empty, unknown and stale", asyn
   await expect(p.locator(".marker")).toHaveCount(1);
   await expect(btn(p, "Periodicals, Unknown")).toBeVisible();
   await p.keyboard.press("ArrowUp");
-  await expect(p.getByText("No spots on this floor yet")).toBeVisible();
-  await expect(p.locator(".marker")).toHaveCount(0);
+  await btn(p, "West Hall").press("Enter");
+  await expect(p.locator(".marker")).toHaveCount(1);
+  await expect(p.locator('[data-floor="a4"] .marker')).toHaveCount(0);
+  await expect(p.locator(".row[data-highlight]")).toHaveCount(0);
+  await expect(p.locator(".mapNote")).toContainText("No spots in this wing");
   await btn(p, "1F").click();
   await btn(p, "Garden bench, Stale").press("Enter");
   await expect(p.locator(".details")).toContainText("Last reported");
@@ -142,10 +147,12 @@ test("keyboard, floor isolation, reduced motion, empty, unknown and stale", asyn
   await p.keyboard.press("Enter");
   await expect(p.getByText("Report saved")).toBeVisible();
   await p.keyboard.press("Escape");
-  await p.getByLabel("Building", { exact: true }).selectOption("c");
-  await expect(p.locator(".marker")).toHaveCount(1);
-  await expect(p.locator(".marker")).toHaveAttribute("aria-pressed", "false");
-  await expect(p.locator(".marker")).toContainText("Studio tables");
+  await btn(p, "East Hall").press("Enter");
+  await expect(p.locator(".marker")).toHaveCount(8);
+  await expect(p.locator('.marker[aria-pressed="true"]')).toHaveCount(0);
+  await expect(p.locator('[data-floor="c2"] .marker')).toContainText(
+    "Studio tables",
+  );
 });
 test("typical stays separate from live and other time blocks", async ({
   page: p,
@@ -175,7 +182,7 @@ test("pending pin on portrait asset, non-zero origin and margins", async ({
   await btn(p, "North Hall").click();
   await btn(p, "Suggest a spot").click();
   await p.locator("textarea").fill("Corner by the planter");
-  const plan = p.locator(".paper");
+  const plan = p.locator('.paper[data-floor="b2"]');
   await expect(p.locator(".notice")).toContainText("Tap the plan");
   await p.locator(".plan").click({ position: { x: 2, y: 4 } });
   await expect(p.locator(".cross")).toHaveCount(0);
@@ -198,8 +205,8 @@ test("pending pin on portrait asset, non-zero origin and margins", async ({
   expect(Math.abs(last.xNorm - 0.32)).toBeLessThan(0.014);
   expect(Math.abs(last.yNorm - 0.68)).toBeLessThan(0.014);
   await p.locator(".success button").click();
-  await expect(p.locator(".row")).toHaveCount(2);
-  await expect(p.locator(".marker")).toHaveCount(2);
+  await expect(p.locator(".row")).toHaveCount(8);
+  await expect(p.locator(".marker")).toHaveCount(8);
 });
 test("write error after persistence, retry and double submit", async ({
   page: p,
@@ -241,6 +248,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
     label: "L2",
   });
   data.floors.push({ ...floor, floorId: "a7", sortOrder: 7, label: "7F" });
+  for (const f of data.floors) if (f.sortOrder === 2) f.label = "L2";
   data.floors.reverse();
   for (const f of data.floors) f.mapRevision = data.mapRevision;
   for (const spot of data.places) spot.mapRevision = data.mapRevision;
@@ -260,7 +268,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
   const marker = btn(p, "Loft nook, Very quiet");
   await expect(marker).toBeVisible();
   await shot(p, "05-swap");
-  const a = (await p.locator(".paper").boundingBox())!,
+  const a = (await p.locator('.paper[data-floor="a2"]').boundingBox())!,
     m = (await marker.boundingBox())!;
   expect(a.width / a.height).toBeCloseTo(5 / 6, 2);
   expect((m.x + m.width / 2 - a.x) / a.width).toBeCloseTo(0.33, 2);
@@ -282,7 +290,7 @@ test("map error and recovery, then storage recovery", async ({ page: p }) => {
   await p.route("**/maps/demo/gallery.svg", (r) => r.abort(), { times: 1 });
   await btn(p, "2F").click();
   await p.getByText("Plan unavailable · Retry").click();
-  await expect(p.locator(".marker")).toHaveCount(4);
+  await expect(p.locator(".marker")).toHaveCount(8);
   await p.evaluate((k) => localStorage.setItem(k, "corrupt"), demoKey);
   await p.reload();
   await expect(p.getByText("Can’t load the demo")).toBeVisible();
@@ -313,7 +321,7 @@ test("clock expiry, hover preview, keyboard pin and pending state after reload",
   await boot(p);
   if (!isMobile) {
     await btn(p, "3F").hover();
-    await expect(p.locator(".slice.preview")).toHaveCount(1);
+    await expect(p.locator(".slice.preview")).toHaveCount(4);
     await expect(btn(p, "2F")).toHaveAttribute("aria-pressed", "true");
   }
   await p.clock.fastForward(121 * 60 * 1000);
@@ -328,8 +336,8 @@ test("clock expiry, hover preview, keyboard pin and pending state after reload",
   await p.reload();
   await expect(p.locator(".row")).toHaveCount(4);
   expect((await storage(p)).suggestions.at(-1)).toMatchObject({
-    xNorm: 0.48,
-    yNorm: 0.5,
+    xNorm: 0.5,
+    yNorm: 0.52,
     status: "pending",
   });
 });
@@ -384,7 +392,7 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
   await expect(p.locator(".location")).toHaveText("N + W · Library 5F");
   await expect(p.locator(".pinLabel strong")).toHaveText(["W", "N", "E", "S"]);
   await expect(p.locator(".compass")).toHaveAccessibleName(
-    "North points to the upper right",
+    "North points to the upper left",
   );
   await expect(p.locator(".slice.chosen")).toHaveCount(2);
   await shot(p, "library-overview");
@@ -396,19 +404,19 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
   await contrast(p);
   await tap(btn(p, "Group study rooms, Loud"));
   await expect(p.locator(".editHead")).toContainText("W · Library 5F");
-  await expect(p.locator(".railWing")).toHaveText("W");
+  await expect(p.locator(".location")).toHaveText("W · Library 5F");
   await tap(p.getByRole("radio", { name: /Soft conversation nearby/ }));
   await shot(p, "library-5-report");
   await tap(btn(p, "Submit report"));
   await expect(p.locator(".success")).toContainText("4 reports");
   await tap(btn(p, "Done"));
-  await p.getByLabel("Building", { exact: true }).selectOption("b");
+  await btn(p, "North Hall").click();
   await expect(p.locator("#row-w5-groups")).toContainText("4 reports");
-  await p.getByLabel("Building", { exact: true }).selectOption("a");
-  await expect(p.locator(".railWing")).toHaveText("W");
+  await btn(p, "West Hall").click();
+  await expect(p.locator(".location")).toHaveText("W · Library 5F");
   await expect(p.locator("#row-w5-groups")).toContainText("4 reports");
   await expect(p.locator(".rail button").filter({ hasText: "6F" })).toHaveCount(
-    0,
+    1,
   );
   await btn(p, "Library 6F").press("Enter");
   await expect(p.locator(".location")).toHaveText("N · Library 6F");
@@ -459,4 +467,69 @@ test("library pins · blank courtyard rejected and keyboard zones work", async (
     floorId: "library-5",
     status: "pending",
   });
+});
+test("floor stays fixed while all four wing outlines remain in view", async ({
+  page: p,
+  isMobile,
+}) => {
+  await p.goto("/");
+  const tap = (l: Locator) => (isMobile ? l.tap() : l.click());
+  const names = ["North", "East", "South", "West"];
+  const controls = names.map((n) => btn(p, n + " Hall"));
+  async function checkOrientation() {
+    const [n, e, s, w] = await Promise.all(
+      controls.map(async (c) => (await c.boundingBox())!),
+    );
+    expect(n.x).toBeLessThan(e.x);
+    expect(n.y).toBeLessThan(w.y);
+    expect(w.x).toBeLessThan(s.x);
+    expect(e.y).toBeLessThan(s.y);
+  }
+  await expect(controls[0]).toBeVisible();
+  await p.evaluate(() => document.fonts.ready);
+  await checkOrientation();
+  await tap(controls[3]);
+  await expect(p.locator(".slice.chosen")).toHaveCount(1);
+  await expect(p.locator(".pinLabel")).toHaveCount(4);
+  await tap(btn(p, "Floor plan"));
+  await expect(p.locator(".wingBase.unmapped")).toHaveCount(2);
+  await expect(controls[3]).toHaveAttribute("aria-pressed", "true");
+  await shot(p, "west-focus");
+  await checkOrientation();
+  const rectangles = () =>
+    p
+      .locator(".wingZone")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  const before = await rectangles();
+  expect(before).toHaveLength(4);
+  for (const [i, c] of controls.entries()) {
+    await tap(c);
+    await expect(p.locator(".wingZone[data-active=true]")).toHaveAttribute(
+      "data-direction",
+      "NESW"[i],
+    );
+    await expect(btn(p, "5F")).toHaveAttribute("aria-pressed", "true");
+    await expect(p.locator(".marker")).toHaveCount(4);
+    await expect(p.locator(".row")).toHaveCount(4);
+    await expect(btn(p, "Focus " + names[i] + " Hall")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await rectangles()).toEqual(before);
+    if (i === 1 || i === 2) {
+      await expect(p.locator(".mapNote")).toContainText("Map unavailable");
+      await expect(btn(p, "Suggest a spot")).toBeDisabled();
+    }
+  }
+  await controls[3].press("Enter");
+  await expect(btn(p, "All")).toHaveAttribute("aria-pressed", "true");
+  await tap(btn(p, "6F"));
+  await expect(p.locator(".wingBase.unmapped")).toHaveCount(3);
+  await btn(p, "Focus West Hall").press("Enter");
+  await expect(p.locator(".location")).toHaveText("W · 6F");
+  await expect(p.locator(".wingZone")).toHaveCount(4);
+  await expect(p.locator(".marker")).toHaveCount(4);
+  await shot(p, "unmapped");
+  await btn(p, "All").press("Enter");
+  await expect(p.locator(".wingZone[data-active=true]")).toHaveCount(0);
 });

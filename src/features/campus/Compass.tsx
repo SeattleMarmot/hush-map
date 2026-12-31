@@ -17,17 +17,17 @@ export function Compass({
         [10, 44],
       ]
     : [
+        [14, 25],
         [74, 25],
         [74, 63],
         [14, 63],
-        [14, 25],
       ];
   return (
     <svg
       className="compass"
       viewBox="0 0 88 88"
       role="img"
-      aria-label={plan ? "North up" : "North points to the upper right"}
+      aria-label={plan ? "North up" : "North points to the upper left"}
     >
       <circle
         cx="44"
@@ -51,7 +51,7 @@ export function Compass({
           {d}
         </text>
       ))}
-      <g transform={plan ? undefined : "rotate(60.45 44 44)"}>
+      <g transform={plan ? undefined : "rotate(-60.45 44 44)"}>
         <path d="M44 24L51 46L44 42L37 46Z" fill="#6842e1" />
         <path d="M44 64L51 46L44 42L37 46Z" fill="#bcc0d3" />
       </g>

@@ -19,14 +19,18 @@ import { DemoReportRepository } from "./services/demoReportRepository";
 import type { ReportRepository } from "./services/reportRepository";
 import type {
   CornerInput,
-  Floor,
   Noise,
   Period,
-  Point,
   ReportInput,
   Summary,
 } from "./domain/types";
-import { floorsFor, wingAt } from "./domain/layout";
+import {
+  campusLevels,
+  planFor,
+  wingAt,
+  type Level,
+  type MapPoint,
+} from "./domain/layout";
 import { Compass } from "./features/campus/Compass";
 import { Model } from "./features/campus/Model";
 import { Plan } from "./features/campus/Plan";
@@ -86,24 +90,23 @@ function Recovery({ repo }: { repo?: ReportRepository }) {
 }
 function App({ repo }: { repo: ReportRepository }) {
   const campus = repo.listCampus();
-  const library = campus.floors.filter((f) => f.libraryZones).reverse();
-  const first =
-    library[0] ??
-    campus.floors.find(
-      (f) =>
-        f.buildingId === campus.buildings[0].buildingId && f.sortOrder === 2,
-    ) ??
-    campus.floors.find((f) => f.buildingId === campus.buildings[0].buildingId)!;
-  const [{ floor, wing }, setSelection] = useState({
-    floor: first,
-    wing: first.buildingId,
-  });
-  const [preview, previewFloor] = useState<string>();
+  const [levels] = useState(() => campusLevels(campus));
+  const library = levels
+    .filter((l) => l.plans.some((f) => f.libraryZones))
+    .reverse();
+  const [level, setLevel] = useState(library[0] ?? levels[0]);
+  const [wing, setWing] = useState<string>();
+  const [preview, previewFloor] = useState<number>();
+  function levelPlaces(l: Level) {
+    return l.plans.flatMap((f) =>
+      repo.listPlaces(f.floorId).map((p) => ({ ...p, wing: wingAt(f, p)! })),
+    );
+  }
   const [plan, setPlan] = useState(false);
   const [selected, select] = useState<string>();
   const [suggesting, suggest] = useState(false);
   const [period, periodTo] = useState<Period>("live");
-  const [point, pin] = useState<Point>();
+  const [point, pin] = useState<MapPoint>();
   const [description, describe] = useState("");
   const [noise, rate] = useState<Noise>();
   const [status, update] = useState<Status>("idle");
@@ -120,7 +123,7 @@ function App({ repo }: { repo: ReportRepository }) {
   const [clock, tick] = useState(Date.now);
   const [summaries, show] = useState<Summary[]>(() =>
     repo.getSummaries(
-      repo.listPlaces(first.floorId).map((p) => p.placeId),
+      levelPlaces(level).map((p) => p.placeId),
       "live",
     ),
   );
@@ -128,26 +131,23 @@ function App({ repo }: { repo: ReportRepository }) {
   const busy = useRef(false);
   const panel = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const places = repo.listPlaces(floor.floorId);
-  const floors = floorsFor(campus, wing);
-  const building = campus.buildings.find((b) => b.buildingId === wing)!;
+  const places = levelPlaces(level);
   const place = places.find((p) => p.placeId === selected);
-  const focused = place ?? (suggesting ? point : undefined);
-  const visibleWings = campus.buildings
-    .filter((b) =>
-      focused
-        ? wingAt(floor, focused) === b.buildingId
-        : floor.libraryZones
-          ? floor.libraryZones.some((z) => z.buildingId === b.buildingId)
-          : b.buildingId === wing,
-    )
+  const building = campus.buildings.find((b) => b.buildingId === wing);
+  const covered = campus.buildings
+    .filter((b) => planFor(level, b.buildingId))
     .sort((a, b) => Number(b.direction === "N") - Number(a.direction === "N"));
-  const directions = visibleWings.map((b) => b.direction);
+  const available = !wing || !!planFor(level, wing);
+  const focusEmpty = wing && !places.some((p) => p.wing === wing);
+  const isLibrary = library.includes(level);
+  const directions = (building ? [building] : covered).map((b) => b.direction);
+  const area = building
+    ? building.direction
+    : isLibrary
+      ? directions.join(" + ")
+      : "All wings";
   const context =
-    directions.join(" + ") +
-    " · " +
-    (floor.libraryZones ? "Library " : "") +
-    floor.label;
+    area + " · " + (isLibrary && available ? "Library " : "") + level.label;
   const editing = !!place || suggesting;
   const modal = compact && !!place;
   const restoreTo = useRef<string | undefined>(undefined);
@@ -184,11 +184,11 @@ function App({ repo }: { repo: ReportRepository }) {
     if (editing && restore)
       restoreTo.current = selected ? "row-" + selected : "suggest";
   }
-  function refresh(f: Floor, p: Period) {
+  function refresh(f: Level, p: Period) {
     try {
       show(
         repo.getSummaries(
-          repo.listPlaces(f.floorId).map((s) => s.placeId),
+          levelPlaces(f).map((s) => s.placeId),
           p,
         ),
       );
@@ -201,32 +201,27 @@ function App({ repo }: { repo: ReportRepository }) {
     clearDraft();
     rate(undefined);
     periodTo(p);
-    refresh(floor, p);
+    refresh(level, p);
   }
-  function changeFloor(f: Floor, detail = true, from = wing) {
+  function changeFloor(next: Level, detail = true) {
     if (busy.current) return;
     previewFloor(undefined);
     close(false);
     setPlan(detail);
-    setSelection({
-      floor: f,
-      wing: floorsFor(campus, from).includes(f) ? from : f.buildingId,
-    });
-    refresh(f, period);
+    setWing(undefined);
+    setLevel(next);
+    refresh(next, period);
   }
-  function choose(id: string) {
-    const choices = floorsFor(campus, id);
-    changeFloor(
-      choices.find((f) => f.sortOrder === floor.sortOrder) ?? choices[0],
-      plan,
-      id,
-    );
+  function choose(id?: string) {
+    if (busy.current) return;
+    if (editing) close(false);
+    setWing(id === wing ? undefined : id);
   }
   function edit(id?: string) {
     if (busy.current) return;
     clearDraft();
     const target = places.find((p) => p.placeId === id);
-    if (target) setSelection({ floor, wing: wingAt(floor, target) ?? wing });
+    if (target) setWing(target.wing);
     select(id);
     suggest(!id);
     setPlan(true);
@@ -241,7 +236,9 @@ function App({ repo }: { repo: ReportRepository }) {
       try {
         show(
           repo.getSummaries(
-            repo.listPlaces(floor.floorId).map((s) => s.placeId),
+            level.plans.flatMap((f) =>
+              repo.listPlaces(f.floorId).map((s) => s.placeId),
+            ),
             period,
           ),
         );
@@ -255,13 +252,17 @@ function App({ repo }: { repo: ReportRepository }) {
       clearInterval(interval);
       window.removeEventListener("storage", poll);
     };
-  }, [floor, period, repo]);
+  }, [level, period, repo]);
   async function send() {
     if (busy.current || status === "saved") return;
     busy.current = true;
     update("saving");
     try {
       if (!request.current) {
+        const floor = level.plans.find(
+          (f) => f.floorId === (place?.floorId ?? point?.floorId),
+        );
+        if (!floor) throw Error("Select a mapped location");
         const base = {
           floorId: floor.floorId,
           mapRevision: floor.mapRevision,
@@ -322,6 +323,7 @@ function App({ repo }: { repo: ReportRepository }) {
         }
         if (e.key === "Escape") {
           if (editing) close();
+          else if (wing) setWing(undefined);
           else setPlan(false);
         }
       }}
@@ -375,10 +377,10 @@ function App({ repo }: { repo: ReportRepository }) {
             Library
             {library.map((f) => (
               <button
-                key={f.floorId}
+                key={f.order}
                 aria-label={"Library " + f.label}
-                aria-pressed={f === floor}
-                onClick={() => changeFloor(f, true, f.buildingId)}
+                aria-pressed={f === level}
+                onClick={() => changeFloor(f)}
               >
                 {f.label}
               </button>
@@ -387,7 +389,7 @@ function App({ repo }: { repo: ReportRepository }) {
           <button
             className="outline"
             id="suggest"
-            disabled={suggesting}
+            disabled={suggesting || !available}
             onClick={() => edit()}
           >
             <MapPinPlus size={18} />
@@ -422,12 +424,27 @@ function App({ repo }: { repo: ReportRepository }) {
               {plan ? (
                 <Plan
                   locked={status === "saved" || status === "saving"}
-                  key={floor.floorId + (suggesting ? "-placing" : "")}
-                  {...{ floor, places, summaries, selected, suggesting, point }}
+                  key={level.order + (suggesting ? "-placing" : "")}
+                  {...{
+                    level,
+                    campus,
+                    wing,
+                    choose,
+                    places,
+                    summaries,
+                    selected,
+                    suggesting,
+                    point,
+                  }}
                   pick={edit}
                   setPoint={(p) => {
                     if (!busy.current && status !== "saved") {
-                      setSelection({ floor, wing: wingAt(floor, p) ?? wing });
+                      setWing(
+                        wingAt(
+                          level.plans.find((f) => f.floorId === p.floorId)!,
+                          p,
+                        ),
+                      );
                       pin(p);
                       clearDraft();
                     }
@@ -437,27 +454,24 @@ function App({ repo }: { repo: ReportRepository }) {
                 <Model
                   preview={preview}
                   campus={campus}
-                  current={floor}
+                  current={level}
                   wing={wing}
                   choose={choose}
-                  open={changeFloor}
                 />
               )}
             </div>
             <div className="rail" role="group" aria-label="Floors">
-              <span className="railWing" aria-label={building.label}>
-                {building.direction}
-              </span>
-              {floors.map((f, i) => (
+              <Layers3 size={18} aria-hidden="true" />
+              {levels.map((f, i) => (
                 <button
-                  key={f.floorId}
+                  key={f.order}
                   onPointerEnter={(e) => {
-                    if (e.pointerType === "mouse") previewFloor(f.floorId);
+                    if (e.pointerType === "mouse") previewFloor(f.order);
                   }}
                   onPointerLeave={() => previewFloor(undefined)}
-                  onFocus={() => previewFloor(f.floorId)}
+                  onFocus={() => previewFloor(f.order)}
                   onBlur={() => previewFloor(undefined)}
-                  aria-pressed={floor === f}
+                  aria-pressed={level === f}
                   onClick={() => changeFloor(f)}
                   onKeyDown={(e) => {
                     const d = ["ArrowUp", "ArrowLeft"].includes(e.key)
@@ -467,13 +481,13 @@ function App({ repo }: { repo: ReportRepository }) {
                         : 0;
                     if (d) {
                       e.preventDefault();
-                      const next = (i + d + floors.length) % floors.length;
+                      const next = (i + d + levels.length) % levels.length;
                       const buttons =
                         e.currentTarget.parentElement!.querySelectorAll(
                           "button",
                         );
                       buttons[next].focus();
-                      changeFloor(floors[next]);
+                      changeFloor(levels[next]);
                     }
                   }}
                 >
@@ -502,56 +516,76 @@ function App({ repo }: { repo: ReportRepository }) {
               <>
                 <div className="heading">
                   <label className="pick">
-                    <span className="direction">{building.direction}</span>
-                    {building.label}
-                    <ChevronDown size={18} />
-                    <select
-                      aria-label="Building"
-                      value={wing}
-                      onChange={(e) => choose(e.target.value)}
-                    >
-                      {campus.buildings.map((b) => (
-                        <option key={b.buildingId} value={b.buildingId}>
-                          {b.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="pick floor">
-                    {floor.label}
-                    <ChevronDown size={16} />
+                    <Layers3 size={20} />
+                    {level.label} <ChevronDown size={18} />
                     <select
                       aria-label="Floor"
-                      value={floor.floorId}
+                      value={level.order}
                       onChange={(e) =>
                         changeFloor(
-                          floors.find((f) => f.floorId === e.target.value)!,
+                          levels.find(
+                            (l) => l.order === Number(e.target.value),
+                          )!,
                         )
                       }
                     >
-                      {floors.map((f) => (
-                        <option key={f.floorId} value={f.floorId}>
-                          {f.label}
+                      {levels.map((l) => (
+                        <option key={l.order} value={l.order}>
+                          {l.label}
                         </option>
                       ))}
                     </select>
                   </label>
+                  <div
+                    className="focusBar"
+                    role="group"
+                    aria-label="Wing focus"
+                  >
+                    <button aria-pressed={!wing} onClick={() => choose()}>
+                      All
+                    </button>
+                    {(["N", "E", "S", "W"] as const).map((d) => {
+                      const b = campus.buildings.find(
+                        (b) => b.direction === d,
+                      )!;
+                      return (
+                        <button
+                          key={d}
+                          aria-label={"Focus " + b.label}
+                          title={b.label}
+                          aria-pressed={wing === b.buildingId}
+                          onClick={() => choose(b.buildingId)}
+                        >
+                          {d}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="mapNote">
-                  {floor.libraryZones ? (
-                    <>
-                      <b>{context}</b> · Simplified plan
-                      <br />
-                      Pins pending verification · Demo noise only
-                    </>
-                  ) : (
-                    <>{context} · Fictional plan and reports</>
-                  )}
+                <div className="mapNote" role="status">
+                  <b>
+                    {building?.label ??
+                      (isLibrary ? "Library · " + area : "All wings")}
+                  </b>
+                  {!available
+                    ? " · Map unavailable"
+                    : isLibrary
+                      ? " · Simplified plan"
+                      : " · Fictional plans"}
+                  <br />
+                  {!available
+                    ? "The gray outline shows context only."
+                    : isLibrary
+                      ? "Pins pending verification · Demo noise only"
+                      : focusEmpty
+                        ? "No spots in this wing · Demo only"
+                        : "Demo spots and noise only"}
                 </div>
                 <PeriodSwitch period={period} set={changePeriod} />
                 <div className="listHead">
                   <h2>
-                    Study spots <span>{places.length}</span>
+                    {focusEmpty ? "Other wings" : "Study spots"}{" "}
+                    <span>{places.length}</span>
                   </h2>
                   <small>
                     {period === "live" ? "Last 2 hours" : "Typical only"}
@@ -562,6 +596,8 @@ function App({ repo }: { repo: ReportRepository }) {
                   return (
                     <button
                       className="row"
+                      data-wing={p.wing}
+                      data-highlight={p.wing === wing || undefined}
                       id={"row-" + p.placeId}
                       key={p.placeId}
                       onClick={() => edit(p.placeId)}
@@ -569,9 +605,12 @@ function App({ repo }: { repo: ReportRepository }) {
                       <Meter value={s.noiseMedian} />
                       <span>
                         {p.label}{" "}
-                        {p.markerLabel && (
-                          <small className="spotCode">{p.markerLabel}</small>
-                        )}
+                        <small className="spotCode">
+                          {p.markerLabel ??
+                            campus.buildings.find(
+                              (b) => b.buildingId === p.wing,
+                            )?.direction}
+                        </small>
                         <span className={"level n" + (s.noiseMedian ?? 0)}>
                           {nameOf(s)}
                         </span>
@@ -647,7 +686,7 @@ function App({ repo }: { repo: ReportRepository }) {
                       }}
                     >
                       <p>
-                        {floor.libraryZones
+                        {isLibrary
                           ? "Pin a demo suggestion inside a study area."
                           : "Pin a fictional corner on the plan."}{" "}
                         Suggestions stay pending until reviewed.

@@ -1,5 +1,6 @@
 import { expect, test, it, describe } from "vitest";
 import { readFileSync } from "node:fs";
+import { campusLevels, planFor } from "../src/domain/layout";
 import raw from "../src/data/campus.demo.json";
 import {
   campusSchema,
@@ -248,4 +249,26 @@ test("library zones exclude blank space, accept west study area, and validate di
   const misplaced = structuredClone(campus);
   misplaced.places.find((p) => p.placeId === "n505")!.yNorm = 0.7;
   expect(campusSchema.safeParse(misplaced).success).toBe(false);
+});
+
+test("one level per floor number with shared and missing wing plans", () => {
+  const levels = campusLevels({
+    ...campus,
+    floors: [...campus.floors].reverse(),
+  });
+  expect(levels.map((l) => l.label)).toEqual([
+    "6F",
+    "5F",
+    "4F",
+    "3F",
+    "2F",
+    "1F",
+  ]);
+  const [six, five, four] = levels;
+  expect(five.plans).toHaveLength(1);
+  expect(planFor(five, "a")).toBe(planFor(five, "b"));
+  expect(planFor(five, "a")?.floorId).toBe("library-5");
+  expect(planFor(six, "a")).toBeUndefined();
+  expect(planFor(four, "d")).toBeUndefined();
+  expect(planFor(four, "a")?.floorId).toBe("a4");
 });

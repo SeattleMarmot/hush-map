@@ -1191,9 +1191,7 @@ textarea {
 }
 
 /* Direction labels follow the projected campus, then the north-up floor plans. */
-.pinLabel strong,
-.direction,
-.railWing {
+.pinLabel strong {
   display: grid;
   place-items: center;
   font-weight: 760;
@@ -1209,14 +1207,6 @@ textarea {
 }
 .pinLabel[aria-pressed="true"] strong {
   background: white;
-}
-.direction {
-  height: 31px;
-  min-width: 31px;
-  font-size: 16px;
-}
-.railWing {
-  margin: 7px;
 }
 .libraryBar {
   display: flex;
@@ -1371,9 +1361,6 @@ aside:has(.mapNote) .row {
     padding: 4px 7px 4px 4px;
     gap: 4px;
   }
-  .railWing {
-    margin: 0 4px;
-  }
   .rail button {
     width: 40px;
   }
@@ -1411,7 +1398,7 @@ aside:has(.mapNote) .row {
   .marker[data-across] span:last-child::before {
     content: "";
     position: absolute;
-    background: #968aaa;
+    background: #827497;
     width: 44px;
     left: -44px;
     height: 1px;
@@ -1425,4 +1412,270 @@ aside:has(.mapNote) .row {
   .rail:has(button:nth-of-type(6)) button {
     width: 32px;
   }
+}
+
+/* The floor never changes when focusing a wing. */
+.focusBar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 12px;
+  background: #f3f2f9;
+  padding: 4px;
+}
+.focusBar button {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 9px;
+  color: #555970;
+}
+.focusBar button[aria-pressed="true"] {
+  background: white;
+  color: #5832cf;
+  box-shadow: 0 1px 6px #40347d24;
+}
+.focusBar button:hover {
+  background: #e8e2ff;
+}
+.row[data-highlight] {
+  background: #f6f4ff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 5px #f6f4ff;
+}
+.focusedWing {
+  filter: drop-shadow(0 0 6px #7854eb80);
+}
+.ringPlan {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.ring {
+  position: relative;
+  width: min(100cqw, 124.09cqh);
+  aspect-ratio: 1030/830;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.ring .paper,
+.court,
+.wingBase,
+.wingZone {
+  position: absolute;
+}
+.ring .paper {
+  filter: none;
+  pointer-events: none;
+}
+.ring .paper svg {
+  overflow: hidden;
+}
+.ringPlan.placing .paper svg {
+  pointer-events: auto;
+}
+.ringPlan .marker,
+.ringPlan .cross {
+  z-index: 4;
+  pointer-events: auto;
+}
+.ringPlan .cross {
+  pointer-events: none;
+}
+.scene:has(.ringPlan.placing) .art {
+  bottom: 104px;
+}
+.ringPlan .notice {
+  z-index: 6;
+}
+.wingBase,
+.wingZone {
+  border-radius: 7px;
+}
+.wingBase {
+  box-shadow: 0 3px 10px #34336310;
+}
+.wingBase.unmapped {
+  background: repeating-linear-gradient(135deg, #e7e9f0 0 6px, #dfe2ec 6px 7px);
+  display: grid;
+  place-items: center;
+  color: #60657a;
+  font-size: clamp(10px, 2.1cqw, 14px);
+  font-weight: 560;
+  line-height: 1.25;
+  text-align: center;
+}
+.court {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    90deg,
+    #eef5ee 25%,
+    #e7f0e8 25% 50%,
+    #eef5ee 50% 75%,
+    #e7f0e8 75%
+  );
+  background-size: 42% 100%;
+  border: clamp(6px, 1.7cqw, 13px) solid #fafbf8;
+  box-shadow: inset 0 0 0 1px #d7e4dc;
+}
+.court span {
+  font-size: clamp(10px, 2.3cqw, 14px);
+  color: #4c685c;
+  font-weight: 580;
+}
+.wingZone {
+  cursor: pointer;
+  z-index: 2;
+  border: 2px solid #a699dc;
+  background: #8766ed12;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.wingZone.unknown {
+  border-color: #c8cedc;
+  background: transparent;
+}
+.wingZone:has(:disabled) {
+  pointer-events: none;
+  opacity: 1;
+}
+.wingZone:is(:hover, :focus-within) {
+  border-color: #7755dc;
+}
+.wingZone[data-active="true"] {
+  border-color: #6842df;
+  background: #754de72e;
+  box-shadow:
+    inset 0 0 0 1px #6842df,
+    0 0 0 3px #8062ed27;
+  z-index: 3;
+}
+.wingZone.unknown[data-active="true"] {
+  background: #795fe509;
+  border-style: dashed;
+  box-shadow: 0 0 0 3px #8062ed27;
+}
+.wingZone button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  background: white;
+  box-shadow: 0 2px 8px #30234a24;
+  width: clamp(28px, 6.3cqw, 39px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #5337b3;
+  font-size: clamp(13px, 3cqw, 17px);
+  border: 1px solid #dfdbef;
+}
+.wingZone.unknown button {
+  color: #5a6176;
+}
+.wingZone[data-active="true"] button {
+  background: #6443dc;
+  color: white;
+  border-color: #6443dc;
+}
+.wingZone[data-direction="N"] button {
+  left: 10%;
+  top: 0;
+  transform: translate(-50%, -71%);
+}
+.wingZone[data-direction="S"] button {
+  right: 10%;
+  bottom: 0;
+  transform: translate(50%, 71%);
+}
+.wingZone[data-direction="W"] button {
+  left: 0;
+  bottom: 12%;
+  transform: translate(-97%, 50%);
+}
+.wingZone[data-direction="E"] button {
+  right: 0;
+  top: 15%;
+  transform: translate(97%, -50%);
+}
+.ringPlan .demoSheet .marker {
+  width: clamp(24px, 4.6cqw, 32px);
+  height: clamp(24px, 4.6cqw, 32px);
+  border-width: 1px;
+}
+.ringPlan .demoSheet .meter {
+  width: 100%;
+  height: 100%;
+  gap: 1px;
+  overflow: hidden;
+}
+.ringPlan .demoSheet .meter i {
+  width: 2px;
+  scale: 1 0.72;
+}
+.ringPlan .demoSheet .marker span:last-child {
+  display: none;
+}
+.ringPlan .demoSheet .marker:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  z-index: 5;
+}
+.ringPlan
+  .demoSheet
+  .marker:is(:hover, :focus-visible, [aria-pressed="true"])
+  span:last-child {
+  display: block;
+}
+@container (max-width:490px) {
+  .ring .librarySheet .marker,
+  .ring .librarySheet .meter {
+    width: 30px;
+    height: 30px;
+  }
+  .ring .librarySheet .marker span:last-child {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .wingBase.unmapped {
+    font-size: 9px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 600px) {
+  .scene:has(.ringPlan) {
+    height: clamp(384px, 109vw, 535px);
+  }
+  .cornerOpen .scene:has(.ringPlan) {
+    height: clamp(370px, 108vw, 510px);
+  }
+
+  .ringPlan.placing {
+    top: auto;
+    height: 100%;
+  }
+  .ringPlan.placing button.notice {
+    bottom: -36px;
+  }
+}
+@media (max-width: 360px) {
+  .focusBar button {
+    min-width: 29px;
+  }
+  .heading .pick:first-child {
+    gap: 5px;
+    font-size: 18px;
+  }
+}
+
+.ring .wingZone button {
+  font-weight: 750;
+}
+.ring .wingZone button:disabled {
+  opacity: 1;
+}
+.wingBase:not(.unmapped) {
+  background: repeating-linear-gradient(
+    90deg,
+    #f0eff9 0 20px,
+    #e6e6f4 20px 21px
+  );
 }
