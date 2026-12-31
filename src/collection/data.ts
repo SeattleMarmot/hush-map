@@ -10,7 +10,7 @@ export type Slot = (typeof periods)[number];
 const slot = z.enum(periods);
 const version = "library-checkin-1";
 const utc = z.iso.datetime({ offset: false });
-const recordSchema = z
+export const recordSchema = z
   .strictObject({
     version: z.literal(version),
     source: z.literal("demo"),
@@ -31,7 +31,7 @@ const recordSchema = z
       ? r.observedAt === r.submittedAt
       : r.observedAt === undefined,
   );
-type Row = z.infer<typeof recordSchema>;
+export type Row = z.infer<typeof recordSchema>;
 export type Answers = Pick<Row, "reportType" | "noiseLevel" | "crowd"> & {
   timeBlock?: Slot;
 };
@@ -259,13 +259,14 @@ export function libraryData(raw: unknown) {
     spots,
     areas,
     catalog,
+    schema,
     makeRow,
     save,
     placesCsv,
     observationsCsv,
   };
 }
-function csv(headers: string[], rows: unknown[][]) {
+export function csv(headers: string[], rows: unknown[][]) {
   const escape = (v: unknown) => {
     const text = String(v ?? "");
     const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text;

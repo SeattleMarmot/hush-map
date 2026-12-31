@@ -571,3 +571,13 @@
     white-space: nowrap;
   }
 }
+
+.libraryApp .collectionNotice {
+  margin: -8px 0 16px;
+  max-width: 70ch;
+  font-size: 13px;
+}
+.libraryApp .collectionNotice summary {
+  color: var(--violet);
+  cursor: pointer;
+}

@@ -12,11 +12,17 @@ import { build } from "esbuild";
 const read = (name) => readFileSync(name, "utf8");
 const url = (name, mime) =>
   "data:" + mime + ";base64," + readFileSync(name).toString("base64");
-const library = process.argv.includes("--library");
-const dist = library ? ".local/library-build" : "dist";
+const central = process.argv.includes("--collection");
+const library = central || process.argv.includes("--library");
+const dist = central
+  ? ".local/central-build"
+  : library
+    ? ".local/library-build"
+    : "dist";
 if (library) {
   const { build: bundle } = await import("vite");
   await bundle({
+    define: { "import.meta.env.CENTRAL": JSON.stringify(central) },
     build: { outDir: dist, rollupOptions: { input: "library.html" } },
   });
 }
@@ -72,7 +78,22 @@ const html = read(dist + (library ? "/library.html" : "/index.html"))
 if (/(src|href)="\//.test(html) || css.includes("/assets/"))
   throw Error("Unbundled assets");
 mkdirSync("release", { recursive: true });
-if (library) {
+if (central) {
+  writeFileSync(
+    ".local/collection.html",
+    html
+      .replace("connect-src 'none'", "connect-src 'self'")
+      .replace("Offline demo", "Shared demo"),
+  );
+  await build({
+    entryPoints: ["scripts/collection/main.ts"],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    outfile: ".local/collector.mjs",
+  });
+} else if (library) {
   writeFileSync("release/Library-5F-6F.html", html);
   console.log("Built release/Library-5F-6F.html");
 } else await packageOriginal();

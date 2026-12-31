@@ -1,0 +1,260 @@
+import { DatabaseSync } from "node:sqlite";
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { libraryData, recordSchema, type Row } from "../../src/collection/data";
+import manifest from "../../src/data/campus.demo.json";
+
+export type PlaceRow = {
+  place_id: string;
+  floor_id: string;
+  map_revision: string;
+  floor: string;
+  wing: string;
+  place_name: string;
+  x_norm: number;
+  y_norm: number;
+  verification_status: string;
+  source: "demo";
+};
+export type Observation = {
+  observation_id: string;
+  request_id: string;
+  place_id: string;
+  floor_id: string;
+  map_revision: string;
+  report_type: Row["reportType"];
+  time_block: Row["timeBlock"];
+  observed_at: string | null;
+  submitted_at: string;
+  client_at: string;
+  noise_level: Row["noiseLevel"];
+  crowd_level: Row["crowd"];
+  collection_version: string;
+  source: "demo";
+  timezone: string;
+  status: "included" | "short_repeat" | "excluded";
+};
+export type Snapshot = {
+  places: PlaceRow[];
+  observations: Observation[];
+  asOf: string;
+};
+const envelope = z.strictObject({
+  session: z.string().regex(/^[a-f0-9]{32}$/),
+  row: recordSchema,
+});
+export const week = 7 * 86400000;
+const iso = (n: number) => new Date(n).toISOString();
+const hash = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+export function openStore(
+  file: string,
+  raw: unknown = manifest,
+  clock = Date.now,
+) {
+  const library = libraryData(raw);
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    PRAGMA busy_timeout=3000;
+    PRAGMA synchronous=FULL;
+    PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS revisions(
+      revision TEXT PRIMARY KEY, fingerprint TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS places(
+      place_id TEXT NOT NULL, floor_id TEXT NOT NULL, map_revision TEXT NOT NULL REFERENCES revisions,
+      floor TEXT NOT NULL, wing TEXT NOT NULL, place_name TEXT NOT NULL,
+      x_norm REAL NOT NULL CHECK(x_norm BETWEEN 0 AND 1), y_norm REAL NOT NULL CHECK(y_norm BETWEEN 0 AND 1),
+      verification_status TEXT NOT NULL, source TEXT NOT NULL CHECK(source='demo'),
+      PRIMARY KEY(place_id,floor_id,map_revision)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS observations(
+      observation_id TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL,
+      place_id TEXT NOT NULL, floor_id TEXT NOT NULL, map_revision TEXT NOT NULL,
+      report_type TEXT NOT NULL CHECK(report_type IN ('live','typical')),
+      time_block TEXT NOT NULL CHECK(time_block IN ('morning','midday','afternoon','evening')),
+      observed_at TEXT, submitted_at TEXT NOT NULL, client_at TEXT NOT NULL,
+      noise_level INTEGER CHECK(noise_level BETWEEN 1 AND 5),
+      crowd_level TEXT CHECK(crowd_level IN ('Empty','Some people','Busy','Full')),
+      collection_version TEXT NOT NULL, source TEXT NOT NULL CHECK(source='demo'), timezone TEXT NOT NULL,
+      short_repeat INTEGER NOT NULL CHECK(short_repeat IN (0,1)),
+      CHECK(noise_level IS NOT NULL OR crowd_level IS NOT NULL),
+      CHECK((report_type='live')=(observed_at IS NOT NULL)),
+      FOREIGN KEY(place_id,floor_id,map_revision) REFERENCES places
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS reviews(
+      request_id TEXT PRIMARY KEY REFERENCES observations(request_id) ON DELETE CASCADE,
+      excluded_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS removals(request_id TEXT PRIMARY KEY, removed_at TEXT NOT NULL) STRICT;
+  `);
+  function transaction<T>(fn: () => T) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      db.exec("COMMIT");
+      return result;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  function expire(now: number) {
+    db.prepare("DELETE FROM observations WHERE submitted_at<=?").run(
+      iso(now - week),
+    );
+    db.prepare("DELETE FROM removals WHERE removed_at<=?").run(iso(now - week));
+  }
+  try {
+    transaction(() => {
+      const revision = library.campus.mapRevision;
+      const fingerprint = hash([library.campus, library.areas]);
+      db.prepare("INSERT OR IGNORE INTO revisions VALUES (?,?)").run(
+        revision,
+        fingerprint,
+      );
+      if (
+        db
+          .prepare("SELECT fingerprint FROM revisions WHERE revision=?")
+          .get(revision)?.fingerprint !== fingerprint
+      )
+        throw Error("Map changed without a new revision");
+      const insert = db.prepare(
+        "INSERT OR IGNORE INTO places VALUES(?,?,?,?,?,?,?,?,?,'demo')",
+      );
+      const ids = new Set<string>();
+      for (const { spot: p } of library.areas) {
+        if (ids.has(p.placeId)) throw Error("Non-unique group");
+        ids.add(p.placeId);
+        insert.run(
+          p.placeId,
+          p.floorId,
+          p.mapRevision,
+          p.floor,
+          p.direction,
+          p.label,
+          p.xNorm,
+          p.yNorm,
+          p.status,
+        );
+      }
+      if (ids.size !== library.catalog.length)
+        throw Error("Incomplete group catalog");
+      expire(clock());
+    });
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+  // Session and similarity keys are transient. Only a review flag reaches disk.
+  const recent = new Map<string, number>();
+  function submit(input: unknown) {
+    const parsed = envelope.safeParse(input);
+    if (!parsed.success) return 422;
+    const { session, row: r } = parsed.data,
+      now = clock();
+    const digest = hash(r);
+    const signature = hash([
+      session,
+      r.mapRevision,
+      r.floorId,
+      r.placeId,
+      r.reportType,
+      r.timeBlock,
+      r.noiseLevel,
+      r.crowd,
+    ]);
+    for (const [k, until] of recent) if (until <= now) recent.delete(k);
+    const repeat = recent.has(signature);
+    let inserted = false;
+    const status = transaction(() => {
+      expire(now);
+      const previous = db
+        .prepare("SELECT digest FROM observations WHERE request_id=?")
+        .get(r.reportId);
+      if (previous) return previous.digest === digest ? 204 : 409;
+      if (
+        db.prepare("SELECT 1 FROM removals WHERE request_id=?").get(r.reportId)
+      )
+        return 409;
+      if (
+        !library.schema.safeParse(r).success ||
+        !Number.isFinite(Date.parse(r.submittedAt)) ||
+        Math.abs(Date.parse(r.submittedAt) - now) > 300000
+      )
+        return 422;
+      db.prepare(
+        "INSERT INTO observations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        randomUUID(),
+        r.reportId,
+        digest,
+        r.placeId,
+        r.floorId,
+        r.mapRevision,
+        r.reportType,
+        r.timeBlock,
+        r.observedAt ?? null,
+        iso(now),
+        r.submittedAt,
+        r.noiseLevel,
+        r.crowd,
+        r.version,
+        r.source,
+        library.campus.timezone,
+        Number(repeat),
+      );
+      inserted = true;
+      return 204;
+    });
+    if (inserted && !repeat) recent.set(signature, now + 90000);
+    return status;
+  }
+  function snapshot(): Snapshot {
+    return transaction(() => {
+      const now = clock();
+      expire(now);
+      const places = db
+        .prepare("SELECT * FROM places ORDER BY map_revision,floor_id,place_id")
+        .all() as PlaceRow[];
+      const observations = db
+        .prepare(
+          `
+        SELECT observation_id,o.request_id,place_id,floor_id,map_revision,report_type,time_block,
+        observed_at,submitted_at,client_at,noise_level,crowd_level,collection_version,source,timezone,
+        CASE WHEN excluded_at IS NOT NULL THEN 'excluded' WHEN short_repeat THEN 'short_repeat' ELSE 'included' END AS status
+        FROM observations o LEFT JOIN reviews USING(request_id) ORDER BY submitted_at,o.rowid
+      `,
+        )
+        .all() as Observation[];
+      return { places, observations, asOf: iso(now) };
+    });
+  }
+  function review(action: "exclude" | "remove", id: string) {
+    return transaction(() => {
+      const now = iso(clock());
+      if (!db.prepare("SELECT 1 FROM observations WHERE request_id=?").get(id))
+        return 404;
+      if (action === "exclude")
+        db.prepare("INSERT OR IGNORE INTO reviews VALUES(?,?)").run(id, now);
+      else {
+        db.prepare("INSERT INTO removals VALUES(?,?)").run(id, now);
+        db.prepare("DELETE FROM observations WHERE request_id=?").run(id);
+      }
+      return 204;
+    });
+  }
+  return {
+    submit,
+    snapshot,
+    review,
+    sweep: () => {
+      const now = clock();
+      expire(now);
+      for (const [k, v] of recent) if (v <= now) recent.delete(k);
+    },
+    close: () => db.close(),
+  };
+}

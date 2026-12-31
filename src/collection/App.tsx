@@ -19,7 +19,10 @@ import "@fontsource-variable/dm-sans/wght.css";
 import "../theme.css";
 import "./library.css";
 
+import { offlineAdapter, serviceAdapter, RejectedEntry } from "./adapter";
+const central = import.meta.env.CENTRAL;
 const library = libraryData(window.hushOffline?.campus);
+const adapter = central ? serviceAdapter() : offlineAdapter(library);
 type Spot = (typeof library.catalog)[number];
 const times: Record<Slot, string> = {
   morning: "05–11",
@@ -70,17 +73,19 @@ function CheckIn({
 }: {
   place: Spot;
   back: () => void;
-  complete: () => void;
+  complete: (id: string) => void;
 }) {
   const [fields, set] = useState<Partial<Answers>>({});
   const { reportType, timeBlock, noiseLevel, crowd } = fields;
-  const [error, fail] = useState(false);
+  const [error, fail] = useState("");
+  const [sending, setSending] = useState(false);
+  const active = useRef(false);
   const pending = useRef<ReturnType<typeof library.makeRow> | undefined>(
     undefined,
   );
   function change(next: Partial<Answers>) {
     pending.current = undefined;
-    fail(false);
+    fail("");
     set(next);
   }
   const empty = noiseLevel === null && crowd === null;
@@ -92,9 +97,15 @@ function CheckIn({
     !empty;
   return (
     <form
-      onSubmit={(e) => {
+      aria-busy={sending}
+      onKeyDown={(e) => {
+        if (sending && e.key === "Escape") e.stopPropagation();
+      }}
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (!ready) return;
+        if (!ready || active.current) return;
+        active.current = true;
+        setSending(true);
         try {
           pending.current ??= library.makeRow(place.placeId, {
             reportType,
@@ -102,81 +113,92 @@ function CheckIn({
             crowd,
             timeBlock,
           });
-          library.save(pending.current);
-          complete();
-        } catch {
-          fail(true);
+          await adapter.submit(pending.current);
+          complete(pending.current.reportId);
+        } catch (err) {
+          if (err instanceof RejectedEntry) {
+            pending.current = undefined;
+            fail(
+              "Entry rejected. Check your clock and map, then submit again.",
+            );
+          } else
+            fail(
+              central
+                ? "Save not confirmed. Keep this tab open and retry the same entry."
+                : "Couldn’t save locally. Allow browser storage and retry.",
+            );
+        } finally {
+          active.current = false;
+          setSending(false);
         }
       }}
     >
-      <button type="button" className="back" onClick={back}>
-        <ArrowLeft size={16} />
-        Change spot
-      </button>
-      <h2>{place.label}</h2>
-      <p className="where">
-        {place.floor} · {place.direction} · {place.markerLabel}
-      </p>
-      {place.status === "pending" && (
-        <p className="tip">
-          Demo pin · Grouped with nearby tables, pending review.
+      <div inert={sending}>
+        <button type="button" className="back" onClick={back}>
+          <ArrowLeft size={16} />
+          Change spot
+        </button>
+        <h2>{place.label}</h2>
+        <p className="where">
+          {place.floor} · {place.direction} · {place.markerLabel}
         </p>
-      )}
-      <Options
-        title="Which visit?"
-        name="visit"
-        values={[
-          ["live", "Now", "Here at the moment"],
-          ["typical", "Typical", "Your usual visit"],
-        ]}
-        value={reportType}
-        onSelect={(v) => change({ reportType: v })}
-      />
-      {reportType === "typical" && (
+        {place.status === "pending" && (
+          <p className="tip">
+            Demo pin · Grouped with nearby tables, pending review.
+          </p>
+        )}
         <Options
-          title="What time of day?"
-          name="slot"
-          values={periods.map((p) => [p, p, times[p]] as const)}
-          value={timeBlock}
-          onSelect={(v) => change({ reportType, timeBlock: v })}
+          title="Which visit?"
+          name="visit"
+          values={[
+            ["live", "Now", "Here at the moment"],
+            ["typical", "Typical", "Your usual visit"],
+          ]}
+          value={reportType}
+          onSelect={(v) => change({ reportType: v })}
         />
-      )}
-      {reportType === "live" && (
-        <p className="tip">Shanghai time is recorded when you submit.</p>
-      )}
-      <Options
-        title="How noisy is it?"
-        name="noise"
-        values={[
-          ...anchors.map(
-            ([text], i) =>
-              [
-                (i + 1) as NonNullable<Answers["noiseLevel"]>,
-                i === 2 ? "Soft talk" : text,
-              ] as const,
-          ),
-          [null, "Not sure"],
-        ]}
-        value={noiseLevel}
-        onSelect={(v) => change({ ...fields, noiseLevel: v })}
-      />
-      <Options
-        title="How crowded is it?"
-        name="crowd"
-        values={[...crowds.map((c) => [c, c] as const), [null, "Not sure"]]}
-        value={crowd}
-        onSelect={(v) => change({ ...fields, crowd: v })}
-      />
-      {empty && (
-        <p role="status">Choose at least one rating, or try another spot.</p>
-      )}
-      {error && (
-        <p role="alert">
-          Couldn’t save locally. Allow browser storage and retry.
-        </p>
-      )}
-      <button className="action" type="submit" disabled={!ready}>
-        {error ? "Retry" : "Submit demo"}
+        {reportType === "typical" && (
+          <Options
+            title="What time of day?"
+            name="slot"
+            values={periods.map((p) => [p, p, times[p]] as const)}
+            value={timeBlock}
+            onSelect={(v) => change({ reportType, timeBlock: v })}
+          />
+        )}
+        {reportType === "live" && (
+          <p className="tip">Shanghai time is recorded when you submit.</p>
+        )}
+        <Options
+          title="How noisy is it?"
+          name="noise"
+          values={[
+            ...anchors.map(
+              ([text], i) =>
+                [
+                  (i + 1) as NonNullable<Answers["noiseLevel"]>,
+                  i === 2 ? "Soft talk" : text,
+                ] as const,
+            ),
+            [null, "Not sure"],
+          ]}
+          value={noiseLevel}
+          onSelect={(v) => change({ ...fields, noiseLevel: v })}
+        />
+        <Options
+          title="How crowded is it?"
+          name="crowd"
+          values={[...crowds.map((c) => [c, c] as const), [null, "Not sure"]]}
+          value={crowd}
+          onSelect={(v) => change({ ...fields, crowd: v })}
+        />
+        {empty && (
+          <p role="status">Choose at least one rating, or try another spot.</p>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <button className="action" type="submit" disabled={!ready || sending}>
+        {sending ? "Saving…" : error ? "Retry" : "Submit demo"}
       </button>
     </form>
   );
@@ -185,8 +207,7 @@ function Exports() {
   const [failed, fail] = useState(false);
   function download(kind: "Places" | "Observations") {
     try {
-      const csv =
-        kind === "Places" ? library.placesCsv() : library.observationsCsv();
+      const csv = adapter.exportCsv!(kind);
       const link = document.createElement("a");
       link.download = kind + "-demo.csv";
       link.href = URL.createObjectURL(
@@ -225,9 +246,10 @@ function App() {
   const [preview, hover] = useState<number>();
   const [level, setLevel] = useState(levels[0]);
   const [wing, focusWing] = useState<string>();
+  const [receipt, setReceipt] = useState("");
   const [place, select] = useState<Spot>();
   const [view, show] = useState<"campus" | "pick" | "form" | "thanks" | "done">(
-    location.hash === "#export" ? "done" : "campus",
+    adapter.exportCsv && location.hash === "#export" ? "done" : "campus",
   );
   const panel = useRef<HTMLDivElement>(null);
   function openFloor(next: typeof level) {
@@ -274,11 +296,26 @@ function App() {
       }}
     >
       <div className="mast">
-        <School size={21} /> Campus check-in <span>Offline demo</span>
+        <School size={21} /> Campus check-in{" "}
+        <span>{central ? "Local server demo" : "Offline demo"}</span>
       </div>
       <p className="demoHint">
-        Use fictional answers only. Saved in this browser.
+        {central
+          ? "Fictional answers only · Sent to the team’s local test server."
+          : "Use fictional answers only. Saved in this browser."}
       </p>
+      {central && view === "campus" && (
+        <details className="collectionNotice">
+          <summary>How this demo uses your entry</summary>
+          <p>
+            Optional test of study-area coverage. The team sees the area, map
+            version, visit type, time, noise and crowd answers. No names or
+            exact seats. The test database expires entries after 7 days. The
+            team clears exports manually. Ask the operator to remove yours using
+            the receipt. Close this tab to skip.
+          </p>
+        </details>
+      )}
       <div className="workspace">
         {view === "campus" && (
           <section className="atlas overview" aria-label="Campus overview">
@@ -417,7 +454,10 @@ function App() {
             <CheckIn
               place={place}
               back={back}
-              complete={() => show("thanks")}
+              complete={(id) => {
+                setReceipt(id);
+                show("thanks");
+              }}
             />
           ) : (
             <div className="finish">
@@ -425,7 +465,18 @@ function App() {
               {view === "thanks" ? (
                 <>
                   <h2>Thanks for sharing!</h2>
-                  <p>Your demo entry was saved in this browser.</p>
+                  {central ? (
+                    <p>
+                      Saved on the local test server.
+                      <br />
+                      Receipt{" "}
+                      <code style={{ overflowWrap: "anywhere" }}>
+                        {receipt}
+                      </code>
+                    </p>
+                  ) : (
+                    <p>Your demo entry was saved in this browser.</p>
+                  )}
                   <button className="action" onClick={back}>
                     Add another spot
                   </button>
@@ -440,7 +491,7 @@ function App() {
                   <button className="doneButton" onClick={overview}>
                     Start again
                   </button>
-                  <Exports />
+                  {adapter.exportCsv && <Exports />}
                 </>
               )}
             </div>

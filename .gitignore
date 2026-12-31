@@ -170,3 +170,9 @@ playwright-report/
 room-data/
 
 !/release/Library-5F-6F.html
+
+# Local-only collection data, credentials and evidence
+*.sqlite*
+*.db
+*.csv
+*.key

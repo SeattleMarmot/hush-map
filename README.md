@@ -1,3 +1,42 @@
+# Issue 5 · 5F / 6F 本机集中问卷
+
+本分支以 `86ac78f` 为基线。仅使用虚构答案和待核实示意分区。保留校园总览、放大选点、两道题与独立离线文件。下面的旧版 Hush、同网房间及其说明与本服务相互独立，不用于采集。
+
+## 两分钟本机验收
+
+使用 Node.js 24 和 npm，在仓库根目录运行。首次安装用 `npm ci`。无需外部账号或云资源。
+
+```sh
+npm run collection
+```
+
+1. 打开 [本机问卷](http://127.0.0.1:4195/)，保持终端运行。仅绑定 IPv4 回环地址。端口被占用时可用 `COLLECTION_PORT=4196 npm run collection`。不要用文件方式打开服务版构建产物。
+2. 在两个独立浏览器窗口或配置文件中分别填写虚构内容。试用 5F → Group study rooms → Now 和 6F → Library F → Typical → Morning。每次回答噪声和拥挤两题，可有一项 Not sure。可另试 Add a pin，点同一虚线分区会使用同一地点编号。
+3. 另开终端，进入同一仓库后执行 `npm run team`。它用当前本机操作员的临时密钥取得同一个事务快照，刷新 `.local/collection-demo/exports/` 的 Places、Observations、Coverage、Summary 四份 CSV。前两份用于核对原始记录，后两份用于找缺口。浏览器没有这些权限。不要分享密钥、数据库或导出目录。
+4. 在服务终端按 Control+C 停止，再运行 `npm run collection`，重新导出确认数据仍在。测试和模拟命令不会写入这份库。若提示保存未确认，请保留当前标签页，不改答案，点 Retry。
+5. 测试排除可用 `npm run team -- exclude RECEIPT`，删除单条模拟记录用 `npm run team -- remove RECEIPT`。将 RECEIPT 替换为成功页的 32 位回执。删除不可撤销。操作后重新导出并清理旧副本。
+
+## 重现与核对
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:library
+npm run test:collection
+npm run simulate
+npm run test:e2e
+```
+
+浏览器测试需要本机安装 Chrome。双进程测试会在 `.local/multi/` 生成截图和两条模拟记录的四份 CSV。模拟脚本在内存中重建固定样例，输出 `.local/synthetic/before/` 和 `.local/synthetic/after/`。这些目录均不会随 Git 分发。旧版 `npm run build` 会重建 Hush 打包文件，`npm run build:library` 会重新打包离线问卷。集中版只需 `npm run collection`，不会改写离线文件。
+
+[数据契约、示例分析、验收证据与人工清单](docs/collection-5.md) · [地图替换说明](docs/map-replacement.md)
+
+OpenAI Codex assisted with implementation, synthetic fixtures, tests and documentation. No human trials, reviewed campus maps or production deployment are claimed.
+
+---
+
 # Campus check-in · 5F / 6F offline experiment
 
 Open [release/Library-5F-6F.html](release/Library-5F-6F.html) directly in Chrome after saving it locally. Use invented answers only. The eight unverified reference pins and the floor drawings come from the existing library demo. This separate experiment has no room, accounts, uploads or recommendation screen.

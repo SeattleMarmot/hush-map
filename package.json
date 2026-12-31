@@ -16,7 +16,12 @@
     "lint": "eslint src tests scripts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:collection": "node scripts/package.mjs --collection",
+    "collection": "npm run build:collection && node .local/collector.mjs serve",
+    "team": "node .local/collector.mjs export",
+    "simulate": "npm run build:collection && node .local/collector.mjs simulate",
+    "test:collection": "npm run build:collection && playwright test --config tests/collection.config.ts"
   },
   "dependencies": {
     "react": "^19.2.1",
