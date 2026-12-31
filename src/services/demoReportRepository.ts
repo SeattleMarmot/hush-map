@@ -92,6 +92,9 @@ export class DemoReportRepository implements ReportRepository {
     this.write(data);
     return data;
   }
+  reports() {
+    return this.read().reports;
+  }
   getSummaries(ids: string[], period: Period) {
     const data = this.read();
     const now = this.now();

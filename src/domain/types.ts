@@ -23,6 +23,14 @@ export type Summary = {
   windowType: "live" | "typical";
   timeBlock?: Block;
   sampleCount: number;
+  mixed: boolean;
+  crowdScore?: number;
+  seatScore?: number;
+  lightScore?: number;
+  lightCount: number;
+  seatCount: number;
+  activities: string[];
+  distractions: string[];
   noiseMedian?: Noise;
   distribution: number[];
   latestObservedAt?: string;
@@ -30,3 +38,8 @@ export type Summary = {
   lastKnownLevel?: Noise;
   freshness: "unknown" | "provisional" | "fresh" | "stale";
 };
+
+export type FormFields = Pick<
+  ReportInput,
+  "noiseLevel" | "crowd" | "seats" | "lighting" | "activities" | "distractions"
+>;

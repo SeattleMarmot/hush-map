@@ -41,8 +41,8 @@ export function timeIn(date: string | number, zone: string, full = false) {
     ...(full && { month: "short", day: "numeric" }),
   }).format(new Date(date));
 }
-function age(time: string) {
-  const mins = Math.max(0, Math.floor((Date.now() - Date.parse(time)) / 60000));
+export function age(time: string, now = Date.now()) {
+  const mins = Math.max(0, Math.floor((now - Date.parse(time)) / 60000));
   return mins < 1
     ? "Just now"
     : mins < 60
@@ -51,15 +51,19 @@ function age(time: string) {
         ? Math.floor(mins / 60) + "h ago"
         : Math.floor(mins / 1440) + "d ago";
 }
-export function Meta({ s }: { s: Summary }) {
+export function Meta({ s, now }: { s: Summary; now?: number }) {
   return (
     <span className="meta">
       {count(s)}
-      {s.freshness === "provisional" ? " · Provisional" : ""}
+      {s.mixed
+        ? " · Reports disagree"
+        : s.freshness === "provisional"
+          ? " · Limited data"
+          : ""}
       {s.latestObservedAt &&
         " · " +
           (s.freshness === "stale" ? "Last " : "") +
-          age(s.latestObservedAt)}
+          age(s.latestObservedAt, now)}
     </span>
   );
 }
@@ -78,11 +82,31 @@ export function Details({ s, zone }: { s: Summary; zone: string }) {
           ? "Stale · Last reported " +
             anchors[s.lastKnownLevel! - 1][0].toLowerCase()
           : live
-            ? capital(s.freshness) + " · Last 2 hours"
+            ? (s.freshness === "fresh"
+                ? "Recent reports"
+                : s.freshness === "provisional"
+                  ? "Limited data"
+                  : "Unknown") + " · Last 2 hours"
             : capital(s.timeBlock!) +
               " · Typical pattern" +
-              (s.freshness === "provisional" ? " · Provisional" : "")}
+              (s.freshness === "provisional" ? " · Limited data" : "")}
       </div>
+      {s.seatScore != null && s.crowdScore != null && (
+        <div className="fine conditions">
+          {s.crowdScore >= 70
+            ? "Not crowded"
+            : s.crowdScore >= 25
+              ? "Busy"
+              : "Very crowded"}{" "}
+          ·{" "}
+          {s.seatScore >= 75
+            ? "Seats likely"
+            : s.seatScore >= 25
+              ? "Limited seats"
+              : "Few or no seats"}
+        </div>
+      )}
+      {s.mixed && <div className="fine caution">Reports disagree</div>}
       {stamp && (
         <div className="fine">
           {live ? "Observed" : "Submitted"} {timeIn(stamp, zone, true)} · {zone}
@@ -101,11 +125,16 @@ export function PeriodSwitch({
   return (
     <div className="periods">
       <div className="tabs">
-        <button aria-pressed={period === "live"} onClick={() => set("live")}>
+        <button
+          type="button"
+          aria-pressed={period === "live"}
+          onClick={() => set("live")}
+        >
           <Clock3 size={16} />
           Now
         </button>
         <button
+          type="button"
           aria-pressed={period !== "live"}
           onClick={() => set(period === "live" ? "morning" : period)}
         >

@@ -160,3 +160,7 @@ vite.config.ts.timestamp-*
 test-results/
 playwright-report/
 .DS_Store
+
+# Local bundles and shared demo entries
+release/
+room-data/

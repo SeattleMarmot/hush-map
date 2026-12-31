@@ -40,7 +40,20 @@ const floor = z.strictObject({
     z.number().positive(),
   ]),
 });
+const amenities = z.strictObject({
+  power: z.int().min(0).max(100),
+  speech: z.enum(["silent", "talk", "calls"]),
+  seating: z.enum([
+    "desk",
+    "group table",
+    "sofa",
+    "booth",
+    "bench",
+    "group room",
+  ]),
+});
 const place = z.strictObject({
+  amenities: amenities.optional(),
   ...point,
   ...revision,
   placeId: id,
@@ -136,7 +149,55 @@ const noise = z.union([
   z.literal(4),
   z.literal(5),
 ]);
-const observation = { ...revision, placeId: id, noiseLevel: noise };
+export const crowds = ["Empty", "Some people", "Busy", "Full"] as const;
+export const seats = ["Yes", "Limited", "No"] as const;
+export const lights = ["Dim", "Moderate", "Bright"] as const;
+export const activities = [
+  "Reading",
+  "Studying",
+  "Coding",
+  "Discussion",
+  "Calls",
+  "Resting",
+] as const;
+export const distractions = [
+  "Voices",
+  "Foot traffic",
+  "Equipment",
+  "Music",
+  "Glare",
+] as const;
+const choices = <T extends readonly [string, ...string[]]>(options: T) =>
+  z
+    .array(z.enum(options))
+    .max(options.length)
+    .refine((a) => new Set(a).size === a.length);
+const observations = {
+  ...revision,
+  placeId: id,
+  noiseLevel: noise,
+  mode: z.enum(["quick", "survey"]),
+  crowd: z.enum(crowds),
+  seats: z.enum(seats),
+  lighting: z.enum(lights).optional(),
+  activities: choices(activities).optional(),
+  distractions: choices(distractions).optional(),
+};
+function validFields(r: {
+  mode?: string;
+  crowd?: string;
+  seats?: string;
+  lighting?: string;
+  activities?: string[];
+  distractions?: string[];
+}) {
+  const extended = r.lighting || r.activities || r.distractions;
+  if (!r.mode) return !r.crowd && !r.seats && !extended; // legacy, noise only
+  if (!r.crowd || !r.seats) return false;
+  return r.mode === "survey"
+    ? !!r.lighting && !!r.activities?.length
+    : !extended;
+}
 const location = {
   ...point,
   ...revision,
@@ -147,12 +208,20 @@ const audit = {
   submittedAt: utc,
   source: z.enum(["demoSession", "demoFixture"]),
 };
-export const reportSchema = context({ ...observation, ...audit, reportId: id });
+export const reportSchema = context({
+  ...observations,
+  mode: observations.mode.optional(),
+  crowd: observations.crowd.optional(),
+  seats: observations.seats.optional(),
+  ...audit,
+  reportId: id,
+  reporter: id.optional(),
+}).refine(validFields);
 export const inputSchema = context({
-  ...observation,
+  ...observations,
   floorId: id,
   requestId: id,
-});
+}).refine(validFields);
 export const suggestionSchema = z.strictObject({
   ...location,
   ...audit,

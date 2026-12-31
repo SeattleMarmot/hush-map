@@ -226,12 +226,14 @@ const label: Record<Wing, Vertex> = {
 };
 export function Model({
   preview,
+  featured,
   campus,
   current,
   wing,
   choose,
 }: {
   preview?: number;
+  featured?: { label: string; floor: string; open: () => void };
   campus: Campus;
   current: Level;
   wing?: string;
@@ -352,7 +354,7 @@ export function Model({
       {buildings.map((b) => (
         <button
           key={b.buildingId}
-          className="pinLabel"
+          className={b.active && featured ? "pinLabel featured" : "pinLabel"}
           data-pad={b.index}
           style={{
             left: b.left / 9.4 + "%",
@@ -364,11 +366,22 @@ export function Model({
                 6.1 +
               "%",
           }}
-          aria-label={b.label}
+          aria-label={b.active && featured ? "View " + featured.label : b.label}
           aria-pressed={b.active}
-          onClick={() => choose(b.buildingId)}
+          onClick={() =>
+            b.active && featured ? featured.open() : choose(b.buildingId)
+          }
         >
-          <strong>{b.direction}</strong> {b.label.replace(" Hall", "")}
+          {b.active && featured ? (
+            <>
+              <strong>{featured.floor}</strong>
+              {featured.label}
+            </>
+          ) : (
+            <>
+              <strong>{b.direction}</strong> {b.label.replace(" Hall", "")}
+            </>
+          )}
         </button>
       ))}
     </div>

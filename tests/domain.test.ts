@@ -27,6 +27,9 @@ const input: ReportInput = {
   requestId: "one",
   mapRevision: campus.mapRevision,
   noiseLevel: 4,
+  mode: "quick",
+  crowd: "Busy",
+  seats: "Limited",
   observedAt: stamp,
   reportType: "live",
 };
@@ -53,6 +56,7 @@ function setup() {
 function summary(levels: Noise[], elapsed = 0) {
   const reports: Observation[] = levels.map((noiseLevel, i) => ({
     noiseLevel,
+    reporter: "person-" + i,
     reportId: "test-" + i,
     placeId,
     observedAt: stamp,
@@ -70,7 +74,7 @@ describe("ordered categories", () => {
     [[1, 2], 2, "provisional"],
     [[1, 5], 3, "provisional"],
     [[5, 4, 5], 5, "fresh"],
-    [[1, 4, 1, 3], 2, "fresh"],
+    [[1, 4, 1, 3], 2, "provisional"],
   ] as const)("median and freshness for %j", (values, median, state) => {
     const s = summary([...values]);
     expect(s.noiseMedian).toBe(median);
@@ -169,7 +173,8 @@ test("append, retry, reload, disagreement and reset", async () => {
     storage,
     () => now,
   ).getSummaries([placeId], "live")[0];
-  expect(after.sampleCount).toBe(before.sampleCount + 2);
+  expect(after.sampleCount).toBe(before.sampleCount + 1);
+  expect(after.distribution[0]).toBe(before.distribution[0] + 1);
   expect(snapshot().reports.slice(0, -2)).toEqual(original.reports);
   expect([...values.keys()]).toEqual([repo.key]);
   await repo.reset();
@@ -182,6 +187,9 @@ test("typical requires its own block, never enters live", async () => {
     placeId,
     floorId: "a2",
     noiseLevel: 2,
+    mode: "quick",
+    crowd: "Busy",
+    seats: "Yes",
     mapRevision: campus.mapRevision,
     reportType: "typical",
     timeBlock: "all day",

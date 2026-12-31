@@ -1,3 +1,4 @@
+import { mapUrl } from "../../services/assets";
 import { useState } from "react";
 import {
   footprint,
@@ -33,6 +34,7 @@ function fit([x, y, w, h]: Rect, ratio: number): Rect {
   return [x + (w - width) / 2, y + (h - height) / 2, width, height];
 }
 export function Plan({
+  blind = false,
   campus,
   level,
   wing,
@@ -46,6 +48,7 @@ export function Plan({
   point,
   setPoint,
 }: {
+  blind?: boolean;
   campus: Campus;
   level: Level;
   wing?: string;
@@ -211,7 +214,7 @@ export function Plan({
                 >
                   <image
                     key={attempt}
-                    href={f.mapAssetPath}
+                    href={mapUrl(f.mapAssetPath)}
                     x={f.viewBox[0]}
                     y={f.viewBox[1]}
                     width={w}
@@ -242,11 +245,21 @@ export function Plan({
                         }
                         data-spot-wing={p.wing}
                         style={pos(p, turn)}
-                        aria-label={p.label + ", " + nameOf(summaries[i])}
+                        aria-label={
+                          blind
+                            ? p.label
+                            : p.label + ", " + nameOf(summaries[i])
+                        }
                         aria-pressed={selected === p.placeId}
                         onClick={() => pick(p.placeId)}
                       >
-                        <Meter value={summaries[i].noiseMedian} />
+                        {blind ? (
+                          <span className="neutralPin">
+                            <MapPin size={16} />
+                          </span>
+                        ) : (
+                          <Meter value={summaries[i].noiseMedian} />
+                        )}
                         <span>{p.markerLabel ?? p.label}</span>
                       </button>
                     ),

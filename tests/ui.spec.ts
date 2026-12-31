@@ -33,11 +33,15 @@ async function openDemoFloor(p: Page) {
   await btn(p, "Campus").click();
 }
 async function boot(p: Page) {
-  await p.goto("/");
+  await p.goto("/#map");
   await openDemoFloor(p);
   await expect(p.locator(".row").first()).toBeVisible();
-  await expect(p.getByText("Demo / Fictional noise").first()).toBeVisible();
+  await expect(p.getByText("Demo · Sample data").first()).toBeVisible();
   await widthOK(p);
+}
+async function restOfQuick(p: Page) {
+  await p.getByRole("radio", { name: "Some people", exact: true }).click();
+  await p.getByRole("radio", { name: "Yes", exact: true }).click();
 }
 async function contrast(p: Page) {
   await p.evaluate(() =>
@@ -79,6 +83,7 @@ test("floor → wing → report → persisted map and list", async ({
   await tap(btn(p, "Study booths, Loud"));
   await tap(p.getByRole("radio", { name: /Little or no conversation/ }));
   await shot(p, "03-report");
+  await restOfQuick(p);
   await tap(btn(p, "Submit report"));
   await expect(p.getByText("Report saved")).toBeVisible();
   console.log(
@@ -87,21 +92,22 @@ test("floor → wing → report → persisted map and list", async ({
     Date.now() - t,
   );
   await expect(p.locator(".details")).toContainText("3 reports");
-  await expect(p.locator(".details")).toContainText("Fresh");
+  await expect(p.locator(".details")).toContainText("Reports disagree");
   await shot(p, "04-summary");
   await tap(btn(p, "Done"));
   await expect(p.locator("#row-study-booths")).toContainText("3 reports");
   await tap(btn(p, "Study booths, Loud"));
   await tap(p.getByRole("radio", { name: /Little or no conversation/ }));
+  await restOfQuick(p);
   await tap(btn(p, "Submit report"));
   await expect(p.getByText("Report saved")).toBeVisible();
   await tap(btn(p, "Done"));
-  await expect(btn(p, "Study booths, Low conversation")).toBeVisible();
+  await expect(btn(p, "Study booths, Loud")).toBeVisible();
   await p.reload();
   await openDemoFloor(p);
-  await expect(p.locator("#row-study-booths")).toContainText("4 reports");
+  await expect(p.locator("#row-study-booths")).toContainText("3 reports");
   await expect(p.locator("#row-study-booths")).toContainText(
-    "Low conversation",
+    "Reports disagree",
   );
   expect(await p.evaluate(() => Object.keys(localStorage))).toEqual([demoKey]);
   expect(outside).toEqual([]);
@@ -144,6 +150,10 @@ test("keyboard, floor isolation, reduced motion, empty, unknown and stale", asyn
   await p.keyboard.press("ArrowDown");
   await expect(p.getByRole("radio").nth(1)).toBeChecked();
   await p.keyboard.press("Tab");
+  await p.keyboard.press("Space");
+  await p.keyboard.press("Tab");
+  await p.keyboard.press("Space");
+  await p.keyboard.press("Tab");
   await p.keyboard.press("Enter");
   await expect(p.getByText("Report saved")).toBeVisible();
   await p.keyboard.press("Escape");
@@ -163,6 +173,7 @@ test("typical stays separate from live and other time blocks", async ({
   await p.getByLabel("Typical time block").selectOption("all day");
   await expect(p.locator(".details")).toContainText("Unknown");
   await p.getByRole("radio", { name: /Sustained loud activity/ }).click();
+  await restOfQuick(p);
   await btn(p, "Submit report").click();
   await expect(p.locator(".details")).toContainText("1 report");
   await expect(p.locator(".details")).toContainText("Submitted");
@@ -241,6 +252,7 @@ test("write error after persistence, retry and double submit", async ({
   });
   await p.locator(".row").first().click();
   await p.getByRole("radio", { name: /Soft conversation nearby/ }).click();
+  await restOfQuick(p);
   await btn(p, "Submit report").evaluate((e) => {
     (e as HTMLButtonElement).click();
     (e as HTMLButtonElement).click();
@@ -294,6 +306,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
   expect((m.y + m.height / 2 - a.y) / a.height).toBeCloseTo(0.39, 2);
   await marker.click();
   await p.getByRole("radio", { name: /Soft conversation nearby/ }).click();
+  await restOfQuick(p);
   await btn(p, "Submit report").click();
   await expect(p.getByText("Report saved")).toBeVisible();
   expect(await p.evaluate(() => Object.keys(localStorage))).toEqual([
@@ -304,7 +317,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
   await expect(p.locator(".marker")).toHaveCount(0);
 });
 test("map error and recovery, then storage recovery", async ({ page: p }) => {
-  await p.goto("/");
+  await p.goto("/#map");
   await btn(p, "West Hall").click();
   await p.route("**/maps/demo/gallery.svg", (r) => r.abort(), { times: 1 });
   await btn(p, "2F").click();
@@ -407,7 +420,7 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
   isMobile,
 }) => {
   const tap = (l: Locator) => (isMobile ? l.tap() : l.click());
-  await p.goto("/");
+  await p.goto("/#map");
   await expect(p.locator(".location")).toHaveText("N + W · Library 5F");
   await expect(p.locator(".pinLabel strong")).toHaveText(["W", "N", "E", "S"]);
   await expect(p.locator(".compass")).toHaveAccessibleName(
@@ -426,6 +439,7 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
   await expect(p.locator(".location")).toHaveText("W · Library 5F");
   await tap(p.getByRole("radio", { name: /Soft conversation nearby/ }));
   await shot(p, "library-5-report");
+  await restOfQuick(p);
   await tap(btn(p, "Submit report"));
   await expect(p.locator(".success")).toContainText("4 reports");
   await tap(btn(p, "Done"));
@@ -444,6 +458,7 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
   await shot(p, "library-6");
   await btn(p, "Library F, Very quiet").press("Enter");
   await p.getByRole("radio").nth(1).press("Space");
+  await restOfQuick(p);
   await btn(p, "Submit report").press("Enter");
   await expect(p.locator(".success")).toContainText("4 reports");
   await shot(p, "library-6-saved");
@@ -462,7 +477,7 @@ test("library pilot · shared 5F, north 6F, direction, reporting and persistence
 test("library pins · blank courtyard rejected and keyboard zones work", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await p.goto("/#map");
   await btn(p, "Suggest a spot").click();
   const paper = p.locator(".paper");
   await expect(p.locator("button.notice")).toBeVisible();
@@ -491,7 +506,7 @@ test("floor stays fixed while all four wing outlines remain in view", async ({
   page: p,
   isMobile,
 }) => {
-  await p.goto("/");
+  await p.goto("/#map");
   const tap = (l: Locator) => (isMobile ? l.tap() : l.click());
   const names = ["North", "East", "South", "West"];
   const controls = names.map((n) => btn(p, n + " Hall"));

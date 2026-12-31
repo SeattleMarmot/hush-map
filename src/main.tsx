@@ -6,11 +6,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock3,
+  MapPin,
+  EyeOff,
   Layers3,
   Map,
   MapPinPlus,
-  RotateCcw,
   X,
   Box,
   Info,
@@ -19,10 +19,10 @@ import { DemoReportRepository } from "./services/demoReportRepository";
 import type { ReportRepository } from "./services/reportRepository";
 import type {
   CornerInput,
-  Noise,
+  FormFields,
+  Observation,
   Period,
   ReportInput,
-  Summary,
 } from "./domain/types";
 import {
   campusLevels,
@@ -41,30 +41,31 @@ import {
   Meter,
   nameOf,
   PeriodSwitch,
-  timeIn,
 } from "./features/summary/Noise";
 import campusUrl from "./data/campus.demo.json?url&no-inline";
 import "@fontsource-variable/dm-sans/wght.css";
 import "./theme.css";
+import "./spaces.css";
+import { Header, Demo } from "./features/Header";
+import { Find } from "./features/matching/Find";
+import { summarize } from "./domain/aggregation";
+import { newId } from "./services/assets";
+import { SharedRepository } from "./services/sharedRepository";
 
-function Demo() {
-  return (
-    <span className="demo">
-      <i />
-      Demo / Fictional noise
-    </span>
-  );
-}
 function Recovery({ repo }: { repo?: ReportRepository }) {
   return (
     <main className="recovery">
-      <Demo />
+      <Demo shared={repo?.shared} />
       <h1>Can’t load the demo</h1>
-      <p>Check local storage and the map dataset.</p>
+      <p>
+        {repo?.shared
+          ? "Check the demo host and your connection."
+          : "Check local storage and the map dataset."}
+      </p>
       <button className="outline" onClick={() => location.reload()}>
         Retry
       </button>
-      {repo && (
+      {repo && !repo.shared && (
         <button
           className="outline"
           onClick={async () => {
@@ -88,29 +89,61 @@ function Recovery({ repo }: { repo?: ReportRepository }) {
     </main>
   );
 }
-function App({ repo }: { repo: ReportRepository }) {
+type Snapshot = { reports: Observation[]; clock: number };
+function Explorer({
+  repo,
+  route,
+  reports,
+  clock,
+  refresh,
+  failed,
+}: Snapshot & {
+  repo: ReportRepository;
+  route: string;
+  refresh: () => void;
+  failed: () => void;
+}) {
+  const [view, initialId, focus] = route.split("/");
+  const survey = view === "survey";
   const campus = repo.listCampus();
   const [levels] = useState(() => campusLevels(campus));
   const library = levels
     .filter((l) => l.plans.some((f) => f.libraryZones))
     .reverse();
-  const [level, setLevel] = useState(library[0] ?? levels[0]);
-  const [wing, setWing] = useState<string>();
+  const initial = campus.places.find((p) => p.placeId === initialId);
+  const initialFloor = campus.floors.find(
+    (f) => f.floorId === initial?.floorId,
+  );
+  const [level, setLevel] = useState(
+    levels.find(
+      (l) =>
+        l.order === initialFloor?.sortOrder ||
+        (!initialFloor && l.label === initialId),
+    ) ??
+      library[0] ??
+      levels[0],
+  );
+  const [wing, setWing] = useState<string | undefined>(
+    initialFloor && initial
+      ? wingAt(initialFloor, initial)
+      : campus.buildings.find((b) => b.buildingId === focus)?.buildingId,
+  );
   const [preview, previewFloor] = useState<number>();
   function levelPlaces(l: Level) {
     return l.plans.flatMap((f) =>
       repo.listPlaces(f.floorId).map((p) => ({ ...p, wing: wingAt(f, p)! })),
     );
   }
-  const [plan, setPlan] = useState(false);
-  const [selected, select] = useState<string>();
+  const [plan, setPlan] = useState(survey || !!initialId);
+  const [selected, select] = useState(initial?.placeId);
   const [suggesting, suggest] = useState(false);
   const [period, periodTo] = useState<Period>("live");
   const [point, pin] = useState<MapPoint>();
   const [description, describe] = useState("");
-  const [noise, rate] = useState<Noise>();
+  const [fields, rate] = useState<Partial<FormFields>>({});
   const [status, update] = useState<Status>("idle");
-  const [failed, fail] = useState(false);
+  const [own, remember] = useState<Observation>();
+
   const [compact, setCompact] = useState(
     () => matchMedia("(max-width:880px)").matches,
   );
@@ -120,18 +153,14 @@ function App({ repo }: { repo: ReportRepository }) {
     media.addEventListener("change", resize);
     return () => media.removeEventListener("change", resize);
   }, []);
-  const [clock, tick] = useState(Date.now);
-  const [summaries, show] = useState<Summary[]>(() =>
-    repo.getSummaries(
-      levelPlaces(level).map((p) => p.placeId),
-      "live",
-    ),
-  );
   const request = useRef<ReportInput | CornerInput | undefined>(undefined);
   const busy = useRef(false);
   const panel = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const places = levelPlaces(level);
+  const summaries = places.map((p) =>
+    summarize(reports, p.placeId, period, clock),
+  );
   const place = places.find((p) => p.placeId === selected);
   const building = campus.buildings.find((b) => b.buildingId === wing);
   const covered = campus.buildings
@@ -171,37 +200,25 @@ function App({ repo }: { repo: ReportRepository }) {
   const title = place?.label ?? "Suggest a spot";
   function clearDraft() {
     request.current = undefined;
+    remember(undefined);
     update("idle");
   }
   function close(restore = true) {
     if (busy.current) return;
+    if (initialId) history.replaceState(null, "", "#" + view);
     select(undefined);
     suggest(false);
-    rate(undefined);
+    rate({});
     pin(undefined);
     describe("");
     clearDraft();
     if (editing && restore)
       restoreTo.current = selected ? "row-" + selected : "suggest";
   }
-  function refresh(f: Level, p: Period) {
-    try {
-      show(
-        repo.getSummaries(
-          levelPlaces(f).map((s) => s.placeId),
-          p,
-        ),
-      );
-    } catch {
-      fail(true);
-    }
-  }
   function changePeriod(p: Period) {
     if (busy.current || p === period) return;
     clearDraft();
-    rate(undefined);
     periodTo(p);
-    refresh(level, p);
   }
   function changeFloor(next: Level, detail = true) {
     if (busy.current) return;
@@ -210,7 +227,6 @@ function App({ repo }: { repo: ReportRepository }) {
     setPlan(detail);
     setWing(undefined);
     setLevel(next);
-    refresh(next, period);
   }
   function choose(id?: string) {
     if (busy.current) return;
@@ -225,34 +241,10 @@ function App({ repo }: { repo: ReportRepository }) {
     select(id);
     suggest(!id);
     setPlan(true);
-    rate(undefined);
+    rate({});
     pin(undefined);
     describe("");
   }
-  useEffect(() => {
-    const poll = () => {
-      if (busy.current) return;
-      tick(Date.now());
-      try {
-        show(
-          repo.getSummaries(
-            level.plans.flatMap((f) =>
-              repo.listPlaces(f.floorId).map((s) => s.placeId),
-            ),
-            period,
-          ),
-        );
-      } catch {
-        fail(true);
-      }
-    };
-    const interval = setInterval(poll, 30000);
-    window.addEventListener("storage", poll);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("storage", poll);
-    };
-  }, [level, period, repo]);
   async function send() {
     if (busy.current || status === "saved") return;
     busy.current = true;
@@ -266,13 +258,17 @@ function App({ repo }: { repo: ReportRepository }) {
         const base = {
           floorId: floor.floorId,
           mapRevision: floor.mapRevision,
-          requestId: crypto.randomUUID(),
+          requestId: newId(),
         };
-        if (place && noise)
+        if (place && fields.noiseLevel && fields.crowd && fields.seats)
           request.current = {
             ...base,
             placeId: place.placeId,
-            noiseLevel: noise,
+            ...fields,
+            mode: survey ? "survey" : "quick",
+            noiseLevel: fields.noiseLevel,
+            crowd: fields.crowd,
+            seats: fields.seats,
             ...(period === "live"
               ? { reportType: "live", observedAt: new Date().toISOString() }
               : { reportType: "typical", timeBlock: period }),
@@ -287,11 +283,8 @@ function App({ repo }: { repo: ReportRepository }) {
       }
       const payload = request.current;
       if ("placeId" in payload) {
-        await repo.submitReport(payload);
-        const [next] = repo.getSummaries([payload.placeId], period);
-        show((old) =>
-          old.map((s) => (s.placeId === payload.placeId ? next : s)),
-        );
+        remember(await repo.submitReport(payload));
+        refresh();
       } else await repo.submitSuggestion(payload);
       update("saved");
       if (panel.current) panel.current.scrollTop = 0;
@@ -301,16 +294,19 @@ function App({ repo }: { repo: ReportRepository }) {
       busy.current = false;
     }
   }
-  if (failed) return <Recovery repo={repo} />;
+
   return (
     <div
       className={
-        "app " + (place ? "reportOpen" : "") + (suggesting ? " cornerOpen" : "")
+        "app " +
+        (survey ? "survey " : "") +
+        (place ? "reportOpen" : "") +
+        (suggesting ? " cornerOpen" : "")
       }
       onKeyDown={(e) => {
         if (modal && e.key === "Tab") {
           const controls = panel.current?.querySelectorAll(
-            "button:not(:disabled),select,input:checked,fieldset:not(:has(:checked)) label:first-of-type input",
+            "button:not(:disabled),select,input[type=checkbox],input[type=radio]:checked,fieldset:not(:has(:checked)) label:first-of-type input[type=radio]",
           );
           const last = controls?.[controls.length - 1];
           if (e.shiftKey && e.target === back.current) {
@@ -328,48 +324,31 @@ function App({ repo }: { repo: ReportRepository }) {
         }
       }}
     >
-      <header inert={modal}>
-        <div className="wrap top">
-          <div className="brand">
-            <img src="/mark.svg" alt="" />
-            Hush
-          </div>
-          <Demo />
-          <span className="clock">
-            <Clock3 size={16} />
-            {timeIn(clock, campus.timezone)} · {campus.timezone}
-          </span>
-          <button
-            className="reset"
-            aria-label="Reset demo"
-            onClick={async () => {
-              if (
-                !busy.current &&
-                confirm("Reset all local demo reports and pending suggestions?")
-              ) {
-                try {
-                  await repo.reset();
-                  location.reload();
-                } catch {
-                  fail(true);
-                }
-              }
-            }}
-          >
-            <RotateCcw size={16} />
-            <span>Reset demo</span>
-          </button>
-        </div>
-      </header>
+      <Header
+        repo={repo}
+        clock={clock}
+        current={survey ? "survey" : "map"}
+        modal={modal}
+        failed={failed}
+      />
       <main className="wrap">
         <div className="intro" inert={modal}>
           <div>
             <h1>
-              Find your <em>quiet.</em>
+              {survey ? (
+                <>
+                  Campus <em>survey</em>
+                </>
+              ) : (
+                <>
+                  Explore the <em>map</em>
+                </>
+              )}
             </h1>
             <p>
-              Library plans are simplified. Other floors and all noise reports
-              are fictional.
+              {survey
+                ? "Choose a spot to rate. Other answers stay hidden until you submit."
+                : "Pick a spot to check conditions or leave a quick report."}
             </p>
           </div>
           <div className="libraryBar" role="group" aria-label="Library pilot">
@@ -386,15 +365,17 @@ function App({ repo }: { repo: ReportRepository }) {
               </button>
             ))}
           </div>
-          <button
-            className="outline"
-            id="suggest"
-            disabled={suggesting || !available}
-            onClick={() => edit()}
-          >
-            <MapPinPlus size={18} />
-            Suggest a spot
-          </button>
+          {!survey && !repo.shared && (
+            <button
+              className="outline"
+              id="suggest"
+              disabled={suggesting || !available}
+              onClick={() => edit()}
+            >
+              <MapPinPlus size={18} />
+              Suggest a spot
+            </button>
+          )}
         </div>
         <div className="layout">
           <section inert={modal} className="scene" aria-label="Campus map">
@@ -423,6 +404,7 @@ function App({ repo }: { repo: ReportRepository }) {
             <div className="art" key={plan ? "plan" : "overview"}>
               {plan ? (
                 <Plan
+                  blind={survey}
                   locked={status === "saved" || status === "saving"}
                   key={level.order + (suggesting ? "-placing" : "")}
                   {...{
@@ -495,14 +477,21 @@ function App({ repo }: { repo: ReportRepository }) {
                 </button>
               ))}
             </div>
-            <div className="legend" aria-label="Noise levels">
-              {anchors.map(([label], i) => (
-                <span key={label}>
-                  <i className={"n" + (i + 1)} />
-                  {label}
-                </span>
-              ))}
-            </div>
+            {survey ? (
+              <div className="legend">
+                <EyeOff size={16} />
+                Ratings hidden during the survey
+              </div>
+            ) : (
+              <div className="legend" aria-label="Noise levels">
+                {anchors.map(([label], i) => (
+                  <span key={label}>
+                    <i className={"n" + (i + 1)} />
+                    {label}
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
           <aside
             role={modal ? "dialog" : undefined}
@@ -574,21 +563,32 @@ function App({ repo }: { repo: ReportRepository }) {
                       : " · Illustrative outline"}
                   <br />
                   {!available
-                    ? "No mapped spots here · Demo noise only"
+                    ? "No mapped spots here"
                     : isLibrary
-                      ? "Pins pending verification · Demo noise only"
+                      ? "Pins and facilities await verification"
                       : focusEmpty
                         ? "No spots in this wing · Demo only"
-                        : "Demo spots and noise only"}
+                        : "Illustrative spots and facilities"}
                 </div>
-                <PeriodSwitch period={period} set={changePeriod} />
+                {survey ? (
+                  <div className="blindNote">
+                    <EyeOff size={17} />
+                    Select a pin or a place below to start.
+                  </div>
+                ) : (
+                  <PeriodSwitch period={period} set={changePeriod} />
+                )}
                 <div className="listHead">
                   <h2>
                     {focusEmpty ? "Other wings" : "Study spots"}{" "}
                     <span>{places.length}</span>
                   </h2>
                   <small>
-                    {period === "live" ? "Last 2 hours" : "Typical only"}
+                    {survey
+                      ? "30–60 sec"
+                      : period === "live"
+                        ? "Last 2 hours"
+                        : "Typical only"}
                   </small>
                 </div>
                 {places.map((p, i) => {
@@ -602,7 +602,13 @@ function App({ repo }: { repo: ReportRepository }) {
                       key={p.placeId}
                       onClick={() => edit(p.placeId)}
                     >
-                      <Meter value={s.noiseMedian} />
+                      {survey ? (
+                        <span className="neutralPin">
+                          <MapPin size={17} />
+                        </span>
+                      ) : (
+                        <Meter value={s.noiseMedian} />
+                      )}
                       <span>
                         {p.label}{" "}
                         <small className="spotCode">
@@ -611,10 +617,14 @@ function App({ repo }: { repo: ReportRepository }) {
                               (b) => b.buildingId === p.wing,
                             )?.direction}
                         </small>
-                        <span className={"level n" + (s.noiseMedian ?? 0)}>
-                          {nameOf(s)}
-                        </span>
-                        <Meta s={s} />
+                        {!survey && (
+                          <>
+                            <span className={"level n" + (s.noiseMedian ?? 0)}>
+                              {nameOf(s)}
+                            </span>
+                            <Meta s={s} now={clock} />
+                          </>
+                        )}
                       </span>
                       <ChevronRight size={18} />
                     </button>
@@ -624,14 +634,20 @@ function App({ repo }: { repo: ReportRepository }) {
                   <div className="empty">
                     <Layers3 size={32} />
                     <h3>No spots on this floor yet</h3>
-                    <p>Try another floor or suggest a spot.</p>
+                    <p>
+                      {survey || repo.shared
+                        ? "Try another floor."
+                        : "Try another floor or suggest a spot."}
+                    </p>
                   </div>
                 )}
                 <div className="note">
                   <Info size={16} />
-                  {period === "live"
-                    ? "Based on demo reports. Tap a spot to add yours."
-                    : "Typical patterns don’t describe current noise."}
+                  {survey
+                    ? "Use fictional reports only."
+                    : period === "live"
+                      ? "Based on demo reports. Tap a spot to add yours."
+                      : "Typical patterns don’t describe current noise."}
                 </div>
               </>
             ) : (
@@ -650,17 +666,32 @@ function App({ repo }: { repo: ReportRepository }) {
                   </button>
                 </div>
                 <div className="sheetDemo">
-                  <Demo />
+                  <Demo shared={repo.shared} />
                 </div>
                 <div inert={status === "saving"}>
                   {place ? (
                     <Report
                       summary={summaries[places.indexOf(place)]}
+                      others={
+                        own &&
+                        summarize(
+                          reports.filter(
+                            (r) =>
+                              r.source === "demoFixture" ||
+                              r.reporter !== own.reporter,
+                          ),
+                          place.placeId,
+                          period,
+                          clock,
+                        )
+                      }
                       zone={campus.timezone}
                       {...{ period, status, close, send }}
                       setPeriod={changePeriod}
-                      value={noise}
-                      setValue={(v) => {
+                      survey={survey}
+                      shared={!!repo.shared}
+                      fields={fields}
+                      setFields={(v) => {
                         clearDraft();
                         rate(v);
                       }}
@@ -722,20 +753,90 @@ function App({ repo }: { repo: ReportRepository }) {
     </div>
   );
 }
+function Site({ repo }: { repo: ReportRepository }) {
+  const getRoute = () => location.hash.slice(1) || "find";
+  const [{ route, visit }, navigate] = useState(() => ({
+    route: getRoute(),
+    visit: 0,
+  }));
+  const [failed, fail] = useState(false);
+  const [offline, disconnect] = useState(false);
+  const [data, show] = useState<Snapshot>(() => ({
+    reports: repo.reports(),
+    clock: repo.time?.() ?? Date.now(),
+  }));
+  function refresh() {
+    try {
+      show({ reports: repo.reports(), clock: repo.time?.() ?? Date.now() });
+    } catch {
+      fail(true);
+    }
+  }
+  useEffect(() => {
+    const change = () => {
+      const next = getRoute();
+      // A closed deep link can be opened again while the explorer stays mounted.
+      navigate((old) => ({ route: next, visit: old.visit + 1 }));
+      window.scrollTo(0, 0);
+    };
+    async function poll() {
+      try {
+        if (repo.sync) await repo.sync();
+        show({ reports: repo.reports(), clock: repo.time?.() ?? Date.now() });
+        disconnect(false);
+      } catch {
+        if (repo.shared) {
+          disconnect(true);
+          show((old) => ({ ...old, clock: repo.time?.() ?? Date.now() }));
+        } else fail(true);
+      }
+    }
+    const id = setInterval(poll, repo.shared ? 5000 : 30000);
+    window.addEventListener("hashchange", change);
+    window.addEventListener("storage", poll);
+    window.addEventListener("focus", poll);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("storage", poll);
+      window.removeEventListener("focus", poll);
+    };
+  }, [repo]);
+  if (failed) return <Recovery repo={repo} />;
+  const props = { repo, ...data, failed: () => fail(true) };
+  return (
+    <>
+      {offline && (
+        <div role="alert" className="disconnect">
+          Host unreachable. Showing the last update. Retrying…
+        </div>
+      )}
+      {["map", "survey"].includes(route.split("/")[0]) ? (
+        <Explorer key={visit} route={route} {...props} refresh={refresh} />
+      ) : (
+        <Find {...props} route={route} />
+      )}
+    </>
+  );
+}
+
 const root = createRoot(document.getElementById("root")!);
 root.render(
   <main className="recovery">
-    <Demo />
     <p>Loading campus…</p>
   </main>,
 );
 async function start() {
-  let repo: DemoReportRepository | undefined;
+  let repo: ReportRepository | undefined;
   try {
-    const response = await fetch(campusUrl);
-    repo = new DemoReportRepository(await response.json(), localStorage);
-    repo.getSummaries([], "live");
-    root.render(<App repo={repo} />);
+    const raw =
+      window.hushOffline?.campus ?? (await (await fetch(campusUrl)).json());
+    repo = window.hushRoom
+      ? new SharedRepository(raw, window.hushRoom)
+      : new DemoReportRepository(raw, localStorage);
+    await repo.sync?.();
+    repo.reports();
+    root.render(<Site repo={repo} />);
   } catch {
     root.render(<Recovery repo={repo} />);
   }

@@ -333,7 +333,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 35,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "placeId": "reading-lounge",
@@ -344,7 +349,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 60,
+        "speech": "silent",
+        "seating": "sofa"
+      }
     },
     {
       "placeId": "long-table",
@@ -355,7 +365,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 80,
+        "speech": "talk",
+        "seating": "group table"
+      }
     },
     {
       "placeId": "study-booths",
@@ -366,7 +381,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 95,
+        "speech": "calls",
+        "seating": "booth"
+      }
     },
     {
       "placeId": "garden-bench",
@@ -377,7 +397,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 0,
+        "speech": "talk",
+        "seating": "bench"
+      }
     },
     {
       "placeId": "periodicals",
@@ -388,7 +413,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 50,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "placeId": "loft-desks",
@@ -399,7 +429,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 100,
+        "speech": "talk",
+        "seating": "desk"
+      }
     },
     {
       "placeId": "the-alcove",
@@ -410,7 +445,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 75,
+        "speech": "calls",
+        "seating": "booth"
+      }
     },
     {
       "placeId": "blue-sofas",
@@ -421,7 +461,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 30,
+        "speech": "talk",
+        "seating": "sofa"
+      }
     },
     {
       "placeId": "studio-tables",
@@ -432,7 +477,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 95,
+        "speech": "talk",
+        "seating": "group table"
+      }
     },
     {
       "placeId": "sky-lounge",
@@ -443,7 +493,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 95,
+        "speech": "talk",
+        "seating": "sofa"
+      }
     },
     {
       "placeId": "book-corner",
@@ -454,7 +509,12 @@
       "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
-      "sourceRef": "Original fictional layout"
+      "sourceRef": "Original fictional layout",
+      "amenities": {
+        "power": 25,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-5",
@@ -466,7 +526,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 65,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-5",
@@ -478,7 +543,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 85,
+        "speech": "talk",
+        "seating": "group table"
+      }
     },
     {
       "floorId": "library-5",
@@ -490,7 +560,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 100,
+        "speech": "talk",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-5",
@@ -502,7 +577,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 95,
+        "speech": "calls",
+        "seating": "group room"
+      }
     },
     {
       "floorId": "library-6",
@@ -514,7 +594,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 70,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-6",
@@ -526,7 +611,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 95,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-6",
@@ -538,7 +628,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 55,
+        "speech": "silent",
+        "seating": "desk"
+      }
     },
     {
       "floorId": "library-6",
@@ -550,7 +645,12 @@
       "mapRevision": "library-demo-1",
       "status": "reference",
       "sourceType": "libraryMap",
-      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map",
+      "amenities": {
+        "power": 70,
+        "speech": "silent",
+        "seating": "desk"
+      }
     }
   ]
 }
