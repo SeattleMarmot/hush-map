@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 370">
+  <title>Library 6F · North · simplified, north up</title>
+  <defs>
+    <pattern id="tables" width="54" height="43" patternUnits="userSpaceOnUse">
+      <rect x="5" y="5" width="43" height="21" rx="5" fill="white" stroke="#c9cce2" stroke-width="2"/>
+      <rect x="16" y="28" width="21" height="9" rx="3" fill="#b8bcd8"/>
+    </pattern>
+    <pattern id="stacks" width="28" height="84" patternUnits="userSpaceOnUse">
+      <rect x="2" y="2" width="13" height="77" rx="3" fill="#a7adcd"/>
+      <rect x="2" y="29" width="13" height="18" fill="#9299bf"/>
+    </pattern>
+  </defs>
+  <path d="M20 91H166V37H448V81H478V37H878V160H759V289H646V324H534V289H430V324H310V289H20Z" fill="#fff" stroke="#7883a3" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M33 101H159V271H33Z M178 50H436V174H178Z M488 51H746V276H488Z M759 50H865V146H759Z" fill="#eeebfa"/>
+  <path d="M37 107H155V258H37Z M183 52H425V108H183Z M497 52H740V173H497Z M756 55H861V142H756Z M586 177H647V275H586Z" fill="url(#tables)"/>
+  <path d="M185 111h92v58h-92Z M325 111h103v58H325Z M492 178h87v92h-87Z M652 178h90v92h-90Z" fill="url(#stacks)"/>
+  <path d="M50 91h89m65-54h107m38 0h76m71 0h133m48 0h69m38 0h71M20 133v102" stroke="#b3d8ee" stroke-width="8" stroke-linecap="round"/>
+  <rect x="178" y="187" width="150" height="54" rx="6" fill="#e6e8ef"/>
+  <rect x="362" y="187" width="110" height="54" rx="6" fill="#e6e8ef"/>
+  <path d="M319 275h102v40H319Z" fill="#f5e4d5"/>
+  <path d="M344 275v40m26-40v40m26-40v40" stroke="white" stroke-width="4"/>
+  <rect x="541" y="278" width="98" height="37" fill="url(#tables)"/>
+  <text x="448" y="363" fill="#65578d" font-family="system-ui,sans-serif" font-size="23" text-anchor="middle" font-weight="700" letter-spacing="3">NORTH HALL</text>
+</svg>

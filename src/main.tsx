@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
-  Building2,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -26,6 +26,8 @@ import type {
   ReportInput,
   Summary,
 } from "./domain/types";
+import { floorsFor, wingAt } from "./domain/layout";
+import { Compass } from "./features/campus/Compass";
 import { Model } from "./features/campus/Model";
 import { Plan } from "./features/campus/Plan";
 import { Report, Submit, type Status } from "./features/annotation/Report";
@@ -45,7 +47,7 @@ function Demo() {
   return (
     <span className="demo">
       <i />
-      Demo / Fictional data
+      Demo / Fictional noise
     </span>
   );
 }
@@ -84,13 +86,18 @@ function Recovery({ repo }: { repo?: ReportRepository }) {
 }
 function App({ repo }: { repo: ReportRepository }) {
   const campus = repo.listCampus();
+  const library = campus.floors.filter((f) => f.libraryZones).reverse();
   const first =
+    library[0] ??
     campus.floors.find(
       (f) =>
         f.buildingId === campus.buildings[0].buildingId && f.sortOrder === 2,
     ) ??
     campus.floors.find((f) => f.buildingId === campus.buildings[0].buildingId)!;
-  const [floor, setFloor] = useState(first);
+  const [{ floor, wing }, setSelection] = useState({
+    floor: first,
+    wing: first.buildingId,
+  });
   const [preview, previewFloor] = useState<string>();
   const [plan, setPlan] = useState(false);
   const [selected, select] = useState<string>();
@@ -122,11 +129,25 @@ function App({ repo }: { repo: ReportRepository }) {
   const panel = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const places = repo.listPlaces(floor.floorId);
-  const floors = campus.floors.filter((f) => f.buildingId === floor.buildingId);
-  const building = campus.buildings.find(
-    (b) => b.buildingId === floor.buildingId,
-  )!;
+  const floors = floorsFor(campus, wing);
+  const building = campus.buildings.find((b) => b.buildingId === wing)!;
   const place = places.find((p) => p.placeId === selected);
+  const focused = place ?? (suggesting ? point : undefined);
+  const visibleWings = campus.buildings
+    .filter((b) =>
+      focused
+        ? wingAt(floor, focused) === b.buildingId
+        : floor.libraryZones
+          ? floor.libraryZones.some((z) => z.buildingId === b.buildingId)
+          : b.buildingId === wing,
+    )
+    .sort((a, b) => Number(b.direction === "N") - Number(a.direction === "N"));
+  const directions = visibleWings.map((b) => b.direction);
+  const context =
+    directions.join(" + ") +
+    " · " +
+    (floor.libraryZones ? "Library " : "") +
+    floor.label;
   const editing = !!place || suggesting;
   const modal = compact && !!place;
   const restoreTo = useRef<string | undefined>(undefined);
@@ -182,24 +203,30 @@ function App({ repo }: { repo: ReportRepository }) {
     periodTo(p);
     refresh(floor, p);
   }
-  function changeFloor(f: Floor, detail = true) {
+  function changeFloor(f: Floor, detail = true, from = wing) {
     if (busy.current) return;
     previewFloor(undefined);
     close(false);
     setPlan(detail);
-    setFloor(f);
+    setSelection({
+      floor: f,
+      wing: floorsFor(campus, from).includes(f) ? from : f.buildingId,
+    });
     refresh(f, period);
   }
   function choose(id: string) {
-    const choices = campus.floors.filter((f) => f.buildingId === id);
+    const choices = floorsFor(campus, id);
     changeFloor(
       choices.find((f) => f.sortOrder === floor.sortOrder) ?? choices[0],
       plan,
+      id,
     );
   }
   function edit(id?: string) {
     if (busy.current) return;
     clearDraft();
+    const target = places.find((p) => p.placeId === id);
+    if (target) setSelection({ floor, wing: wingAt(floor, target) ?? wing });
     select(id);
     suggest(!id);
     setPlan(true);
@@ -338,7 +365,24 @@ function App({ repo }: { repo: ReportRepository }) {
             <h1>
               Find your <em>quiet.</em>
             </h1>
-            <p>Pick a floor to explore study spots and share what you hear.</p>
+            <p>
+              Library plans are simplified. Other floors and all noise reports
+              are fictional.
+            </p>
+          </div>
+          <div className="libraryBar" role="group" aria-label="Library pilot">
+            <BookOpen size={17} />
+            Library
+            {library.map((f) => (
+              <button
+                key={f.floorId}
+                aria-label={"Library " + f.label}
+                aria-pressed={f === floor}
+                onClick={() => changeFloor(f, true, f.buildingId)}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
           <button
             className="outline"
@@ -371,19 +415,19 @@ function App({ repo }: { repo: ReportRepository }) {
                   Floor plan
                 </button>
               </div>
-              <div className="location">
-                {building.label} <span>/</span> {floor.label}
-              </div>
+              <div className="location">{context}</div>
             </div>
+            <Compass active={directions} plan={plan} />
             <div className="art" key={plan ? "plan" : "overview"}>
               {plan ? (
                 <Plan
                   locked={status === "saved" || status === "saving"}
-                  key={floor.floorId}
+                  key={floor.floorId + (suggesting ? "-placing" : "")}
                   {...{ floor, places, summaries, selected, suggesting, point }}
                   pick={edit}
                   setPoint={(p) => {
                     if (!busy.current && status !== "saved") {
+                      setSelection({ floor, wing: wingAt(floor, p) ?? wing });
                       pin(p);
                       clearDraft();
                     }
@@ -394,13 +438,16 @@ function App({ repo }: { repo: ReportRepository }) {
                   preview={preview}
                   campus={campus}
                   current={floor}
+                  wing={wing}
                   choose={choose}
                   open={changeFloor}
                 />
               )}
             </div>
             <div className="rail" role="group" aria-label="Floors">
-              <Layers3 size={19} />
+              <span className="railWing" aria-label={building.label}>
+                {building.direction}
+              </span>
               {floors.map((f, i) => (
                 <button
                   key={f.floorId}
@@ -455,12 +502,12 @@ function App({ repo }: { repo: ReportRepository }) {
               <>
                 <div className="heading">
                   <label className="pick">
-                    <Building2 size={20} />
+                    <span className="direction">{building.direction}</span>
                     {building.label}
                     <ChevronDown size={18} />
                     <select
                       aria-label="Building"
-                      value={floor.buildingId}
+                      value={wing}
                       onChange={(e) => choose(e.target.value)}
                     >
                       {campus.buildings.map((b) => (
@@ -490,6 +537,17 @@ function App({ repo }: { repo: ReportRepository }) {
                     </select>
                   </label>
                 </div>
+                <div className="mapNote">
+                  {floor.libraryZones ? (
+                    <>
+                      <b>{context}</b> · Simplified plan
+                      <br />
+                      Pins pending verification · Demo noise only
+                    </>
+                  ) : (
+                    <>{context} · Fictional plan and reports</>
+                  )}
+                </div>
                 <PeriodSwitch period={period} set={changePeriod} />
                 <div className="listHead">
                   <h2>
@@ -510,7 +568,10 @@ function App({ repo }: { repo: ReportRepository }) {
                     >
                       <Meter value={s.noiseMedian} />
                       <span>
-                        {p.label}
+                        {p.label}{" "}
+                        {p.markerLabel && (
+                          <small className="spotCode">{p.markerLabel}</small>
+                        )}
                         <span className={"level n" + (s.noiseMedian ?? 0)}>
                           {nameOf(s)}
                         </span>
@@ -538,9 +599,7 @@ function App({ repo }: { repo: ReportRepository }) {
               <>
                 <div className="editHead">
                   <div>
-                    <small>
-                      {building.label} / {floor.label}
-                    </small>
+                    <small>{context}</small>
                     <h2>{title}</h2>
                   </div>
                   <button
@@ -588,8 +647,10 @@ function App({ repo }: { repo: ReportRepository }) {
                       }}
                     >
                       <p>
-                        Pin a fictional corner on the plan. Suggestions stay
-                        pending until reviewed.
+                        {floor.libraryZones
+                          ? "Pin a demo suggestion inside a study area."
+                          : "Pin a fictional corner on the plan."}{" "}
+                        Suggestions stay pending until reviewed.
                       </p>
                       <label className="description">
                         Short description

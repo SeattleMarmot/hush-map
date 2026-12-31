@@ -5,9 +5,9 @@ The runtime schema lives in `src/domain/validation.ts`. Types are inferred in `s
 | Object | Fields and invariants |
 | --- | --- |
 | Campus | schemaVersion 1, mode demo, campusId, mapRevision, IANA timezone, buildings, floors, places |
-| Building | buildingId, label, integer sortOrder. The illustration has four pads. Each needs at least one floor. |
-| Floor | floorId, buildingId, label, sortOrder, mapAssetPath, viewBox [minX, minY, width, height], mapRevision. Width and height are positive. |
-| Place | placeId, floorId, label, xNorm, yNorm in [0,1], mapRevision, status verified, sourceType demoFixture, sourceRef and optional UTC verifiedAt. Verified means listed within this fiction only. |
+| Building | buildingId, label, integer sortOrder and a unique direction N, E, S or W. Each needs at least one floor. |
+| Floor | floorId, buildingId, label, sortOrder, mapAssetPath, viewBox [minX, minY, width, height], mapRevision. Width and height are positive. Optional libraryZones contains normalized rectangular study areas tagged with buildingId. The same floorId backs both 5F wings. |
+| Place | placeId, floorId, label, xNorm, yNorm in [0,1], mapRevision, sourceRef, optional markerLabel and optional UTC verifiedAt. Library places use status reference and sourceType libraryMap. Other places use status verified and sourceType demoFixture within the fiction only. No pin has been field-verified. |
 | Observation | reportId, placeId, noiseLevel, reportType, submittedAt, source, mapRevision. Live requires observedAt no later than submission. Typical requires timeBlock and excludes observedAt. |
 | Suggestion | suggestionId, floorId, xNorm, yNorm, mapRevision, shortDescription trimmed to 1–100 UTF-16 units, status pending, submittedAt, source |
 | Summary | placeId, windowType, optional timeBlock, sampleCount, distribution in levels 1–5, optional noiseMedian, latestObservedAt or latestSubmittedAt when available, freshness and optional stale lastKnownLevel |

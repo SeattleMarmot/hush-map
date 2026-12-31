@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580">
+  <title>Library 5F · North and West · simplified, north up</title>
+  <defs>
+    <pattern id="desks" width="65" height="53" patternUnits="userSpaceOnUse">
+      <rect x="5" y="4" width="50" height="22" rx="6" fill="#fff" stroke="#c6d1e0" stroke-width="2"/>
+      <rect x="19" y="27" width="22" height="10" rx="4" fill="#acbcd4"/>
+    </pattern>
+    <pattern id="screens" width="52" height="48" patternUnits="userSpaceOnUse">
+      <rect x="5" y="7" width="43" height="26" rx="4" fill="white" stroke="#ccd4df" stroke-width="2"/>
+      <rect x="13" y="10" width="27" height="7" rx="2" fill="#91a0be"/>
+      <rect x="18" y="34" width="17" height="9" rx="3" fill="#b0bcd1"/>
+    </pattern>
+    <g id="group">
+      <rect width="71" height="51" rx="9" fill="#fff6ed" stroke="#e3ccb8" stroke-width="2"/>
+      <circle cx="36" cy="25" r="16" fill="#e6c5a2"/>
+      <path d="M11 19v13m49-13v13" stroke="#c49880" stroke-width="8" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M26 90H198V36H582V66H635V36H874V223H204V549H26Z" fill="#fff" stroke="#7883a3" stroke-linejoin="round" stroke-width="7"/>
+  <path d="M35 102H195V207H35Z M209 48H425V202H209Z M437 48H572V77H627V202H437Z" fill="#e2edf9"/>
+  <path d="M44 108h142v90H44Z M220 54h194v135H220Z" fill="url(#desks)"/>
+  <rect x="440" y="84" width="180" height="104" fill="url(#screens)"/>
+  <path d="M40 90h130m57-54h175m50 0h110m88 0h200M26 118v65m0 79v89m0 49v99" stroke="#a4d5ed" stroke-width="8" stroke-linecap="round"/>
+  <rect x="640" y="49" width="224" height="155" rx="8" fill="#edf0f8"/>
+  <rect x="699" y="128" width="154" height="67" rx="8" fill="#d2e3f2"/>
+  <path d="M641 99H860M737 50V99M678 129V207" fill="none" stroke="#c1c9db" stroke-width="4"/>
+  <rect x="41" y="251" width="149" height="129" rx="10" fill="#faeadc"/>
+  <use href="#group" x="43" y="257"/><use href="#group" x="118" y="257"/>
+  <use href="#group" x="43" y="320"/><use href="#group" x="118" y="320"/>
+  <rect x="43" y="392" width="148" height="139" rx="9" fill="#e0ede7"/>
+  <path d="M44 458h147" stroke="white" stroke-width="6"/>
+  <g fill="#53617d" font-family="system-ui,sans-serif" font-size="19" font-weight="600" text-anchor="middle">
+    <text x="775" y="168">The Hub</text>
+    <text x="117" y="433">Classroom</text>
+    <text x="117" y="503">Labs</text>
+  </g>
+  <g fill="#65578d" font-family="system-ui,sans-serif" font-size="23" font-weight="700" letter-spacing="3">
+    <text x="265" y="283">NORTH</text>
+    <text transform="translate(257 436) rotate(-90)">WEST</text>
+  </g>
+  <path d="M245 310v-43h-10m10 0v-10" stroke="#9991ba" stroke-width="4" fill="none"/>
+</svg>

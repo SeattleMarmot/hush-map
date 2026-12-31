@@ -2,7 +2,7 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import original from "../src/data/campus.demo.json" with { type: "json" };
 
-const demoKey = "hush:demo:1:grove:demo-1";
+const demoKey = "hush:demo:1:grove:" + original.mapRevision;
 const storage = (p: Page) =>
   p.evaluate((key) => JSON.parse(localStorage.getItem(key)!), demoKey);
 const btn = (p: Page, name: string) =>
@@ -25,10 +25,19 @@ async function widthOK(p: Page) {
     ),
   ).toBe(true);
 }
+async function openDemoFloor(p: Page) {
+  await p.getByLabel("Building", { exact: true }).selectOption("a");
+  await p
+    .locator(".rail button")
+    .filter({ hasText: /^(2F|L2)$/ })
+    .click();
+  await btn(p, "Campus").click();
+}
 async function boot(p: Page) {
   await p.goto("/");
+  await openDemoFloor(p);
   await expect(p.locator(".row").first()).toBeVisible();
-  await expect(p.getByText("Demo / Fictional data").first()).toBeVisible();
+  await expect(p.getByText("Demo / Fictional noise").first()).toBeVisible();
   await widthOK(p);
 }
 async function contrast(p: Page) {
@@ -58,9 +67,9 @@ test("building → floor → report → persisted map and list", async ({
   const tap = (loc: Locator) => (isMobile ? loc.tap() : loc.click());
   await boot(p);
   await shot(p, "01-overview");
-  await tap(btn(p, "Birch Hall"));
+  await tap(btn(p, "North Hall"));
   await expect(p.locator(".row").first()).toContainText("Loft desks");
-  await tap(btn(p, "Alder Hall"));
+  await tap(btn(p, "West Hall"));
   await tap(btn(p, "2F"));
   await expect(p.locator(".marker")).toHaveCount(4);
   await shot(p, "02-floor");
@@ -87,6 +96,7 @@ test("building → floor → report → persisted map and list", async ({
   await tap(btn(p, "Done"));
   await expect(btn(p, "Study booths, Low conversation")).toBeVisible();
   await p.reload();
+  await openDemoFloor(p);
   await expect(p.locator("#row-study-booths")).toContainText("4 reports");
   await expect(p.locator("#row-study-booths")).toContainText(
     "Low conversation",
@@ -94,7 +104,8 @@ test("building → floor → report → persisted map and list", async ({
   expect(await p.evaluate(() => Object.keys(localStorage))).toEqual([demoKey]);
   expect(outside).toEqual([]);
   p.once("dialog", (d) => d.accept());
-  await btn(p, "Reset demo").click();
+  await Promise.all([p.waitForEvent("load"), btn(p, "Reset demo").click()]);
+  await openDemoFloor(p);
   await expect(p.locator("#row-study-booths")).toContainText("2 reports");
 });
 test("keyboard, floor isolation, reduced motion, empty, unknown and stale", async ({
@@ -161,7 +172,7 @@ test("pending pin on portrait asset, non-zero origin and margins", async ({
   isMobile,
 }) => {
   await boot(p);
-  await btn(p, "Birch Hall").click();
+  await btn(p, "North Hall").click();
   await btn(p, "Suggest a spot").click();
   await p.locator("textarea").fill("Corner by the planter");
   const plan = p.locator(".paper");
@@ -229,7 +240,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
     viewBox: [30, 20, 500, 600],
     label: "L2",
   });
-  data.floors.push({ ...floor, floorId: "a5", sortOrder: 5, label: "5F" });
+  data.floors.push({ ...floor, floorId: "a7", sortOrder: 7, label: "7F" });
   data.floors.reverse();
   for (const f of data.floors) f.mapRevision = data.mapRevision;
   for (const spot of data.places) spot.mapRevision = data.mapRevision;
@@ -244,7 +255,7 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
       : r.continue(),
   );
   await boot(p);
-  await expect(p.locator(".rail button").first()).toHaveText("5F");
+  await expect(p.locator(".rail button").first()).toHaveText("7F");
   await btn(p, "L2").click();
   const marker = btn(p, "Loft nook, Very quiet");
   await expect(marker).toBeVisible();
@@ -262,13 +273,14 @@ test("JSON replacement, new revision, reassigned coordinates, extra floor", asyn
     "hush:demo:1:grove:demo-2",
   ]);
   await btn(p, "Done").click();
-  await btn(p, "5F").click();
+  await btn(p, "7F").click();
   await expect(p.locator(".marker")).toHaveCount(0);
 });
 test("map error and recovery, then storage recovery", async ({ page: p }) => {
-  await boot(p);
+  await p.goto("/");
+  await btn(p, "West Hall").click();
   await p.route("**/maps/demo/gallery.svg", (r) => r.abort(), { times: 1 });
-  await btn(p, "Floor plan").click();
+  await btn(p, "2F").click();
   await p.getByText("Plan unavailable · Retry").click();
   await expect(p.locator(".marker")).toHaveCount(4);
   await p.evaluate((k) => localStorage.setItem(k, "corrupt"), demoKey);
@@ -362,4 +374,89 @@ test("safe areas and separation of building controls", async ({
       expect(overlap, "building " + i + " at " + width).toBe(false);
     }
   }
+});
+test("library pilot · shared 5F, north 6F, direction, reporting and persistence", async ({
+  page: p,
+  isMobile,
+}) => {
+  const tap = (l: Locator) => (isMobile ? l.tap() : l.click());
+  await p.goto("/");
+  await expect(p.locator(".location")).toHaveText("N + W · Library 5F");
+  await expect(p.locator(".pinLabel strong")).toHaveText(["W", "N", "E", "S"]);
+  await expect(p.locator(".compass")).toHaveAccessibleName(
+    "North points to the upper right",
+  );
+  await expect(p.locator(".slice.chosen")).toHaveCount(2);
+  await shot(p, "library-overview");
+  await contrast(p);
+  await tap(btn(p, "Library 5F"));
+  await expect(p.locator(".marker")).toHaveCount(4);
+  await expect(p.locator(".compass")).toHaveAccessibleName("North up");
+  await shot(p, "library-5");
+  await contrast(p);
+  await tap(btn(p, "Group study rooms, Loud"));
+  await expect(p.locator(".editHead")).toContainText("W · Library 5F");
+  await expect(p.locator(".railWing")).toHaveText("W");
+  await tap(p.getByRole("radio", { name: /Soft conversation nearby/ }));
+  await shot(p, "library-5-report");
+  await tap(btn(p, "Submit report"));
+  await expect(p.locator(".success")).toContainText("4 reports");
+  await tap(btn(p, "Done"));
+  await p.getByLabel("Building", { exact: true }).selectOption("b");
+  await expect(p.locator("#row-w5-groups")).toContainText("4 reports");
+  await p.getByLabel("Building", { exact: true }).selectOption("a");
+  await expect(p.locator(".railWing")).toHaveText("W");
+  await expect(p.locator("#row-w5-groups")).toContainText("4 reports");
+  await expect(p.locator(".rail button").filter({ hasText: "6F" })).toHaveCount(
+    0,
+  );
+  await btn(p, "Library 6F").press("Enter");
+  await expect(p.locator(".location")).toHaveText("N · Library 6F");
+  await expect(p.locator(".marker")).toHaveCount(4);
+  await expect(p.locator("#row-w5-groups")).toHaveCount(0);
+  await shot(p, "library-6");
+  await btn(p, "Library F, Very quiet").press("Enter");
+  await p.getByRole("radio").nth(1).press("Space");
+  await btn(p, "Submit report").press("Enter");
+  await expect(p.locator(".success")).toContainText("4 reports");
+  await shot(p, "library-6-saved");
+  await p.reload();
+  await expect(p.locator("#row-w5-groups")).toContainText("4 reports");
+  await btn(p, "5F").press("ArrowUp");
+  await expect(p.locator("#row-n6-f")).toContainText("4 reports");
+  const data = await storage(p);
+  expect(
+    data.reports
+      .filter((r: { source: string }) => r.source === "demoSession")
+      .map((r: { placeId: string }) => r.placeId),
+  ).toEqual(["w5-groups", "n6-f"]);
+  await widthOK(p);
+});
+test("library pins · blank courtyard rejected and keyboard zones work", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  await btn(p, "Suggest a spot").click();
+  const paper = p.locator(".paper");
+  await expect(p.locator("button.notice")).toBeVisible();
+  const bounds = (await paper.boundingBox())!;
+  await paper.click({
+    position: { x: bounds.width * 0.62, y: bounds.height * 0.75 },
+  });
+  await expect(p.locator(".cross")).toHaveCount(0);
+  await expect(p.locator("button.notice")).toContainText("Outside");
+  await paper.click({
+    position: { x: bounds.width * 0.13, y: bounds.height * 0.56 },
+  });
+  await expect(p.locator(".location")).toHaveText("W · Library 5F");
+  await p.locator("button.notice").press("Home");
+  await expect(p.locator(".location")).toHaveText("N · Library 5F");
+  await p.locator("textarea").fill("Demo pin");
+  await btn(p, "Submit suggestion").click();
+  await expect(p.getByText("Suggestion pending")).toBeVisible();
+  await p.reload();
+  expect((await storage(p)).suggestions.at(-1)).toMatchObject({
+    floorId: "library-5",
+    status: "pending",
+  });
 });

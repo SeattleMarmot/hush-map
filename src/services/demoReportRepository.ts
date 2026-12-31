@@ -1,3 +1,4 @@
+import { wingAt } from "../domain/layout";
 import { seed } from "../data/fixtures";
 import { summarize } from "../domain/aggregation";
 import {
@@ -74,6 +75,7 @@ export class DemoReportRepository implements ReportRepository {
     for (const s of parsed.suggestions) {
       check(
         this.floor(s.floorId).mapRevision === s.mapRevision &&
+          wingAt(this.floor(s.floorId), s) &&
           !ids.has(s.suggestionId),
       );
       ids.add(s.suggestionId);

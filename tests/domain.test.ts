@@ -181,7 +181,7 @@ test("typical requires its own block, never enters live", async () => {
     placeId,
     floorId: "a2",
     noiseLevel: 2,
-    mapRevision: "demo-1",
+    mapRevision: campus.mapRevision,
     reportType: "typical",
     timeBlock: "all day",
   } as const;
@@ -231,4 +231,21 @@ test("corrupt storage fails closed and can be reset", async () => {
   expect(() => repo.getSummaries([placeId], "live")).toThrow();
   await repo.reset();
   expect(repo.getSummaries([placeId], "live")[0].sampleCount).toBe(6);
+});
+test("library zones exclude blank space, accept west study area, and validate directions", async () => {
+  const { repo } = setup();
+  const plan = { ...corner, floorId: "library-5", xNorm: 0.13, yNorm: 0.57 };
+  await expect(
+    repo.submitSuggestion({ ...plan, xNorm: 0.7, yNorm: 0.8 }),
+  ).rejects.toThrow();
+  await expect(
+    repo.submitSuggestion({ ...plan, yNorm: 0.84 }),
+  ).rejects.toThrow();
+  expect((await repo.submitSuggestion(plan)).status).toBe("pending");
+  const invalid = structuredClone(campus);
+  invalid.buildings[1].direction = invalid.buildings[0].direction;
+  expect(campusSchema.safeParse(invalid).success).toBe(false);
+  const misplaced = structuredClone(campus);
+  misplaced.places.find((p) => p.placeId === "n505")!.yNorm = 0.7;
+  expect(campusSchema.safeParse(misplaced).success).toBe(false);
 });

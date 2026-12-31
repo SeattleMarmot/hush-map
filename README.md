@@ -2,7 +2,13 @@
 
 Cosmo Hacks 2026 · College+ · [Issue #3](https://github.com/SeattleMarmot/hush-map/issues/3)
 
-Explore fictional study spots, compare recent noise reports and add a local observation. **Demo / Fictional data.** Every building, plan, spot and seeded observation is invented. The original project proposal included crowd and lighting information. This prototype implements only noise.
+Explore the NYU Shanghai library pilot with fictional noise reports. This prototype is local only. Every displayed noise level is simulated, including examples tagged Now. Other floors, building heights and connections are illustrative.
+
+## Library pilot
+
+Select Library 5F or 6F above the map. The campus compass points northeast on screen for north. Floor plans are north-up. The shared 5F plan highlights both North and West. Its group study marker belongs to West. 6F covers the North study areas only. Select a pin or list row, choose a noise level and submit a demo report. Switch floors and return to check the saved count.
+
+The [library maps](https://library.shanghai.nyu.edu/floor-map) and [library coverage statement](https://library.shanghai.nyu.edu/filming-and-photography-guideline) inform the orientation, zone names and relative placement. These original schematics omit private spaces and routing details. Pin positions, furniture and proportions are approximate and await on-site verification. No official images are bundled. A library quiet designation is never used to infer an observation. Only use invented data. The new library-demo-1 revision preserves prior local demo storage separately.
 
 ## Run locally
 
@@ -16,9 +22,9 @@ npm run dev
 Open the printed loopback URL, normally http://127.0.0.1:5173/. Use the same browser and port to see your saved demo. Reset demo in the header restores fixtures for the active revision after confirmation. A reload keeps reports. No account, location, recording, telemetry, external font request or remote database is needed.
 
 1. Select a building on Campus. Choose a floor with the rail, arrow keys or dropdown. Use Floor plan to reopen the selected floor.
-2. On Alder Hall 2F, select Study booths, leave Now selected, choose a level and submit. Two initial reports become three. Repeat with another level to add an independent observation. The median may stay unchanged.
-3. Choose Typical and a time block to explore a separate history. Alder Hall 1F has an expired example, 3F an unknown example and 4F an empty example after reset.
-4. Suggest a spot accepts a pin on a fictional plan and a short description. Keyboard users can focus the pin prompt, press Enter and adjust with arrows. Leave personal details out. Pending suggestions stay local and never appear as verified markers.
+2. On West Hall 2F, select Study booths, leave Now selected, choose a level and submit. Two initial reports become three. Repeat with another level to add an independent observation. The median may stay unchanged.
+3. Choose Typical and a time block to explore a separate history. West Hall 1F has an expired example, 3F an unknown example and 4F an empty example after reset.
+4. Suggest a spot accepts a demo pin and short description. The library plans limit pins to selected public study regions. Home cycles through those regions while the pin prompt is focused. Keyboard users can focus the pin prompt, press Enter and adjust with arrows. Leave personal details out. Pending suggestions stay local and never appear as verified markers.
 
 ## Verify
 

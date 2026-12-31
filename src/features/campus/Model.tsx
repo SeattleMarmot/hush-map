@@ -1,11 +1,11 @@
 import type { Campus, Floor } from "../../domain/types";
-import { Check } from "lucide-react";
+import { floorsFor } from "../../domain/layout";
 
 type Box = [number, number, number, number];
 type Pt = [number, number, number];
 const xy = ([x, y, z]: Pt) => [
   470 + (x - y) * 0.935,
-  76 + (x + y) * 0.53 - z * 0.74,
+  90 + (x + y) * 0.53 - z * 0.6,
 ];
 function face(...points: Pt[]) {
   return points.map((p) => xy(p).join(",")).join(" ");
@@ -288,25 +288,26 @@ export function Model({
   preview,
   campus,
   current,
+  wing,
   choose,
   open,
 }: {
   preview?: string;
   campus: Campus;
   current: Floor;
+  wing: string;
   choose: (id: string) => void;
   open: (f: Floor) => void;
 }) {
-  const buildings = campus.buildings.map((b, index) => {
+  const buildings = campus.buildings.map((b) => {
+    const index = ["W", "N", "E", "S"].indexOf(b.direction);
     const box = wings[index],
-      floors = campus.floors
-        .filter((f) => f.buildingId === b.buildingId)
-        .reverse();
+      floors = floorsFor(campus, b.buildingId).reverse();
     const [x, y, w, d] = box;
     const [left, top] = xy([
       x + w * [0.5, 0.31, 0.5, 0.56][index],
       y + d * [0.61, 0.5, 0.34, 0.83][index],
-      floors.length * 31 + [62, 69, 91, -22][index],
+      floors.length * 31 + [62, 23, 91, -22][index],
     ]);
     return {
       ...b,
@@ -315,7 +316,7 @@ export function Model({
       floors,
       left,
       top,
-      active: b.buildingId === current.buildingId,
+      active: b.buildingId === wing,
     };
   });
   return (
@@ -377,7 +378,9 @@ export function Model({
           <Tree key={i} p={p} i={i} />
         ))}
         {[1, 2, 0, 3].map((id) => {
-          const { index, box, floors, active, buildingId } = buildings[id];
+          const { index, box, floors, active, buildingId } = buildings.find(
+            (b) => b.index === id,
+          )!;
           return (
             <g key={buildingId}>
               {links[id].map((bridge, i) => (
@@ -385,7 +388,7 @@ export function Model({
               ))}
               {floors.map((f, i) => {
                 const selected = f.floorId === current.floorId;
-                const lift = active
+                const lift = floors.includes(current)
                   ? i > floors.indexOf(current)
                     ? 22
                     : selected
@@ -429,11 +432,11 @@ export function Model({
             left: b.left / 9.4 + "%",
             top: (b.top - (b.active ? 26 : 0)) / 6.1 + "%",
           }}
+          aria-label={b.label}
           aria-pressed={b.active}
           onClick={() => choose(b.buildingId)}
         >
-          {b.active && <Check size={15} />}
-          {b.label}
+          <strong>{b.direction}</strong> {b.label.replace(" Hall", "")}
         </button>
       ))}
     </div>

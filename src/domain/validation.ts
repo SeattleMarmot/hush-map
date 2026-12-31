@@ -1,3 +1,4 @@
+import { wingAt } from "./layout";
 import { z } from "zod";
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
 const label = z.string().trim().min(1).max(60);
@@ -10,12 +11,27 @@ const point = {
 };
 const named = { label, sortOrder: z.int() };
 const revision = { mapRevision: id };
-const building = z.strictObject({ ...named, buildingId: id });
+const building = z.strictObject({
+  ...named,
+  buildingId: id,
+  direction: z.enum(["N", "E", "S", "W"]),
+});
+const unit = z.number().min(0).max(1);
+const zone = z
+  .strictObject({
+    buildingId: id,
+    left: unit,
+    top: unit,
+    right: unit,
+    bottom: unit,
+  })
+  .refine((r) => r.left < r.right && r.top < r.bottom);
 const floor = z.strictObject({
   ...named,
   ...revision,
   floorId: id,
   buildingId: id,
+  libraryZones: z.array(zone).min(1).optional(),
   mapAssetPath: z.string().regex(/^\/maps\/demo\/[a-z0-9-]+\.svg$/),
   viewBox: z.tuple([
     z.number(),
@@ -30,8 +46,9 @@ const place = z.strictObject({
   placeId: id,
   floorId: id,
   label,
-  status: z.literal("verified"),
-  sourceType: z.literal("demoFixture"),
+  status: z.enum(["verified", "reference"]),
+  markerLabel: label.optional(),
+  sourceType: z.enum(["demoFixture", "libraryMap"]),
   sourceRef: label,
   verifiedAt: utc.optional(),
 });
@@ -56,6 +73,8 @@ export const campusSchema = z
   .superRefine((data, ctx) => {
     const invalid = (message: string) =>
       ctx.addIssue({ code: "custom", message });
+    if (new Set(data.buildings.map((b) => b.direction)).size !== 4)
+      invalid("Duplicate direction");
     const ids = [
       ...data.buildings.map((b) => b.buildingId),
       ...data.floors.map((f) => f.floorId),
@@ -68,13 +87,24 @@ export const campusSchema = z
     for (const f of data.floors)
       if (
         f.mapRevision !== data.mapRevision ||
+        (f.libraryZones &&
+          (!f.libraryZones.some((z) => z.buildingId === f.buildingId) ||
+            f.libraryZones.some(
+              (z) => !data.buildings.some((b) => b.buildingId === z.buildingId),
+            ))) ||
         !data.buildings.some((b) => b.buildingId === f.buildingId)
       )
         invalid("Invalid floor reference");
     for (const p of data.places)
       if (
         !data.floors.some(
-          (f) => f.floorId === p.floorId && f.mapRevision === p.mapRevision,
+          (f) =>
+            f.floorId === p.floorId &&
+            f.mapRevision === p.mapRevision &&
+            wingAt(f, p) &&
+            (f.libraryZones
+              ? p.sourceType === "libraryMap" && p.status === "reference"
+              : p.sourceType === "demoFixture" && p.status === "verified"),
         )
       )
         invalid("Invalid place reference");

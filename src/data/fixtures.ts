@@ -49,6 +49,17 @@ export function seed(campus: Campus, now: number) {
   group("long-table", [4], 1800, "afternoon");
   group("study-booths", [2, 1, 2], 1600, "evening");
   group("book-corner", [3], 1650, "all day");
+  // Synthetic demo observations only, independent of library noise policies.
+  group("n5-c", [2, 1, 2], 8);
+  group("n505", [3, 2, 3, 4], 15);
+  group("n5-a", [2, 1], 26);
+  group("w5-groups", [3, 4, 4], 18);
+  group("n6-f", [1, 2, 1], 9);
+  group("n6-e", [2, 1], 14);
+  group("n6-d", [1, 2, 2], 7);
+  group("n606", [1], 161);
+  group("n505", [2, 3], 1400, "morning");
+  group("n6-e", [2, 2, 1], 1700, "evening");
   if (campus.floors.some((f) => f.floorId === "a2"))
     suggestions.push({
       suggestionId: "fixture-corner",

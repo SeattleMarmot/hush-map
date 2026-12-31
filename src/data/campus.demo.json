@@ -2,28 +2,32 @@
   "schemaVersion": 1,
   "mode": "demo",
   "campusId": "grove",
-  "mapRevision": "demo-1",
+  "mapRevision": "library-demo-1",
   "timezone": "Asia/Shanghai",
   "buildings": [
     {
       "buildingId": "a",
-      "label": "Alder Hall",
-      "sortOrder": 0
+      "label": "West Hall",
+      "sortOrder": 0,
+      "direction": "W"
     },
     {
       "buildingId": "b",
-      "label": "Birch Hall",
-      "sortOrder": 1
+      "label": "North Hall",
+      "sortOrder": 1,
+      "direction": "N"
     },
     {
       "buildingId": "c",
-      "label": "Cedar Hall",
-      "sortOrder": 2
+      "label": "East Hall",
+      "sortOrder": 2,
+      "direction": "E"
     },
     {
       "buildingId": "d",
-      "label": "Willow Hall",
-      "sortOrder": 3
+      "label": "South Hall",
+      "sortOrder": 3,
+      "direction": "S"
     }
   ],
   "floors": [
@@ -39,7 +43,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "a2",
@@ -53,7 +57,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "a3",
@@ -67,7 +71,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "a4",
@@ -81,7 +85,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "b1",
@@ -95,7 +99,7 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "b2",
@@ -109,7 +113,7 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "b3",
@@ -123,7 +127,21 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
+    },
+    {
+      "floorId": "b4",
+      "buildingId": "b",
+      "label": "4F",
+      "sortOrder": 4,
+      "mapAssetPath": "/maps/demo/loft.svg",
+      "viewBox": [
+        30,
+        20,
+        500,
+        600
+      ],
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "c1",
@@ -137,7 +155,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "c2",
@@ -151,7 +169,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "c3",
@@ -165,7 +183,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "c4",
@@ -179,7 +197,7 @@
         800,
         500
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "d1",
@@ -193,7 +211,7 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "d2",
@@ -207,7 +225,7 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
     },
     {
       "floorId": "d3",
@@ -221,7 +239,88 @@
         500,
         600
       ],
-      "mapRevision": "demo-1"
+      "mapRevision": "library-demo-1"
+    },
+    {
+      "floorId": "library-5",
+      "buildingId": "b",
+      "label": "5F",
+      "sortOrder": 5,
+      "mapAssetPath": "/maps/demo/library-5.svg",
+      "viewBox": [
+        0,
+        0,
+        900,
+        580
+      ],
+      "mapRevision": "library-demo-1",
+      "libraryZones": [
+        {
+          "buildingId": "b",
+          "left": 0.045,
+          "top": 0.18,
+          "right": 0.22,
+          "bottom": 0.356
+        },
+        {
+          "buildingId": "b",
+          "left": 0.235,
+          "top": 0.09,
+          "right": 0.956,
+          "bottom": 0.356
+        },
+        {
+          "buildingId": "a",
+          "left": 0.048,
+          "top": 0.45,
+          "right": 0.219,
+          "bottom": 0.648
+        }
+      ]
+    },
+    {
+      "floorId": "library-6",
+      "buildingId": "b",
+      "label": "6F",
+      "sortOrder": 6,
+      "mapAssetPath": "/maps/demo/library-6.svg",
+      "viewBox": [
+        0,
+        0,
+        900,
+        370
+      ],
+      "mapRevision": "library-demo-1",
+      "libraryZones": [
+        {
+          "buildingId": "b",
+          "left": 0.037,
+          "top": 0.28,
+          "right": 0.202,
+          "bottom": 0.708
+        },
+        {
+          "buildingId": "b",
+          "left": 0.204,
+          "top": 0.14,
+          "right": 0.486,
+          "bottom": 0.48
+        },
+        {
+          "buildingId": "b",
+          "left": 0.54,
+          "top": 0.14,
+          "right": 0.825,
+          "bottom": 0.752
+        },
+        {
+          "buildingId": "b",
+          "left": 0.83,
+          "top": 0.14,
+          "right": 0.962,
+          "bottom": 0.409
+        }
+      ]
     }
   ],
   "places": [
@@ -231,7 +330,7 @@
       "floorId": "a2",
       "xNorm": 0.19,
       "yNorm": 0.24,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -242,7 +341,7 @@
       "floorId": "a2",
       "xNorm": 0.74,
       "yNorm": 0.27,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -253,7 +352,7 @@
       "floorId": "a2",
       "xNorm": 0.38,
       "yNorm": 0.74,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -264,7 +363,7 @@
       "floorId": "a2",
       "xNorm": 0.84,
       "yNorm": 0.75,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -275,7 +374,7 @@
       "floorId": "a1",
       "xNorm": 0.28,
       "yNorm": 0.76,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -286,7 +385,7 @@
       "floorId": "a3",
       "xNorm": 0.72,
       "yNorm": 0.25,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -297,7 +396,7 @@
       "floorId": "b2",
       "xNorm": 0.26,
       "yNorm": 0.21,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -308,7 +407,7 @@
       "floorId": "b2",
       "xNorm": 0.76,
       "yNorm": 0.81,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -319,7 +418,7 @@
       "floorId": "b1",
       "xNorm": 0.3,
       "yNorm": 0.8,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -330,7 +429,7 @@
       "floorId": "c2",
       "xNorm": 0.37,
       "yNorm": 0.74,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -341,7 +440,7 @@
       "floorId": "c4",
       "xNorm": 0.8,
       "yNorm": 0.28,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
@@ -352,10 +451,106 @@
       "floorId": "d2",
       "xNorm": 0.74,
       "yNorm": 0.23,
-      "mapRevision": "demo-1",
+      "mapRevision": "library-demo-1",
       "status": "verified",
       "sourceType": "demoFixture",
       "sourceRef": "Original fictional layout"
+    },
+    {
+      "floorId": "library-5",
+      "placeId": "n5-c",
+      "label": "Library C",
+      "markerLabel": "N5 · C",
+      "xNorm": 0.13,
+      "yNorm": 0.26,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-5",
+      "placeId": "n505",
+      "label": "Academic Commons",
+      "markerLabel": "N505",
+      "xNorm": 0.353,
+      "yNorm": 0.2,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-5",
+      "placeId": "n5-a",
+      "label": "Open Computing",
+      "markerLabel": "N5 · A",
+      "xNorm": 0.584,
+      "yNorm": 0.2,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-5",
+      "placeId": "w5-groups",
+      "label": "Group study rooms",
+      "markerLabel": "W5 · Groups",
+      "xNorm": 0.135,
+      "yNorm": 0.56,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-6",
+      "placeId": "n6-f",
+      "label": "Library F",
+      "markerLabel": "N6 · F",
+      "xNorm": 0.108,
+      "yNorm": 0.408,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-6",
+      "placeId": "n6-e",
+      "label": "Library E",
+      "markerLabel": "N6 · E",
+      "xNorm": 0.347,
+      "yNorm": 0.272,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-6",
+      "placeId": "n6-d",
+      "label": "Library D",
+      "markerLabel": "N6 · D",
+      "xNorm": 0.68,
+      "yNorm": 0.414,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
+    },
+    {
+      "floorId": "library-6",
+      "placeId": "n606",
+      "label": "Scholar’s Space",
+      "markerLabel": "N606",
+      "xNorm": 0.89,
+      "yNorm": 0.253,
+      "mapRevision": "library-demo-1",
+      "status": "reference",
+      "sourceType": "libraryMap",
+      "sourceRef": "https://library.shanghai.nyu.edu/floor-map"
     }
   ]
 }
