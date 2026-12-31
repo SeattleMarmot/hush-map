@@ -1,28 +1,70 @@
-# Issue 5 · 5F / 6F 本机集中问卷
+# Hush Map · 5F / 6F 问卷与团队审核
 
-本分支从集中问卷 `1d08b66` 继续，保留 `86ac78f` 的地图和两道题。仅使用虚构答案和待核实示意分区。保留校园总览、放大选点、两道题与独立离线文件。下面的旧版 Hush、同网房间及其说明与本服务相互独立，不用于采集。
+## 方舟和 Sarah 的快速上手指南
+
+使用 `feature/collection-review` 分支。仅用虚构答案试填，地图分区尚待核实。
+
+> 每台电脑各有一份本地数据库。GitHub 只同步代码。两人想看同一批记录时，在运行问卷的那台电脑上打开审核页。另一台电脑的 `127.0.0.1` 指向它自己。请勿分享临时码、密钥、数据库或导出文件。
+
+### 1. 首次下载和安装
+
+安装 [Node.js 24 和 npm](https://nodejs.org/en/download)。已拿到本分支的同学可以直接打开项目文件夹。首次下载任选一种方式。
+
+- [下载这一版 ZIP](https://github.com/SeattleMarmot/hush-map/archive/refs/heads/feature/collection-review.zip)，解压后用 VS Code 打开包含 `package.json` 的文件夹，选择「终端 → 新建终端」。
+- 使用 Git 时，在希望存放项目的位置执行以下命令。新目录名是 `hush-map-review`，不会切换其他工作目录的分支。
+
+```sh
+git clone --branch feature/collection-review --single-branch https://github.com/SeattleMarmot/hush-map.git hush-map-review
+cd hush-map-review
+```
+
+在项目目录执行一次依赖安装。以后更换电脑或更新依赖锁文件时再运行。
+
+```sh
+npm ci
+```
+
+### 2. 终端 A 启动问卷
+
+```sh
+npm run collection
+```
+
+看到 `Fictional demo only` 后保持这个终端运行，打开 [填写问卷](http://127.0.0.1:4195/)。选择楼层和地点，填写 Now 或 Typical，再回答两道题。每条提交成功后即保存，Done 只结束本轮。
+
+### 3. 终端 B 进入审核后台
+
+在同一台电脑、同一份项目目录再开一个终端。VS Code 可点终端面板的「＋」。执行以下命令。
+
+```sh
+npm run review
+```
+
+复制终端最后一行的临时码，打开 [团队审核](http://127.0.0.1:4195/review)，粘贴到「临时码」并点「进入审核」。临时码有效期为 30 分钟。重新生成或重启服务会让旧码失效。用完点击「退出」。
+
+首次验证时，在问卷页点 Feedback / Report an issue，写一条虚构建议并发送。回到审核页点「刷新 → 反馈」，确认能看到这条建议。「全部区域」用于逐区核对，「候选区」列出有记录或未处理反馈的待复核候选区，「异常提示」汇总需要人工判断的情况。
+
+### 4. 导出、停止和下次启动
+
+需要导出时，在终端 B 运行 `npm run team`。六份 CSV 位于 `.local/collection-demo/exports/`。其中 Feedback.csv 是反馈，AreaHistory.csv 是审核历史。macOS 的 Finder 可按 Command + Shift + . 显示隐藏文件夹。
+
+在终端 A 按 Ctrl+C 停止。下次沿用同一目录，直接重复第 2、3 步。数据库按演示保留策略清理，重启服务不会重置所有数据。
+
+| 常见问题 | 处理方法 |
+| --- | --- |
+| 找不到 npm 或 package.json | 安装 Node.js 24 后重开终端，确认当前文件夹有 package.json。Windows 若 PowerShell 拦截 npm.ps1，可改用命令提示符。 |
+| 审核页打不开，找不到 team.key 或 collector.mjs | 先确认终端 A 已显示本机地址，两个终端都在同一份项目目录。使用服务打印的地址。 |
+| 提示端口 4195 已占用 | 若本项目已运行，直接使用已有服务。否则在 macOS 终端运行 `COLLECTION_PORT=4196 npm run collection`，Windows PowerShell 先运行 `$env:COLLECTION_PORT=4196` 再运行 `npm run collection`。两个页面的端口都改成 4196。 |
+| 审核页看不到刚填的内容 | 点刷新，确认使用同一台电脑、同一服务。直接双击离线 HTML 的记录只在该浏览器内保存。旧版 Hush 房间和 `npm run dev` 也不接入这里。 |
 
 ## 连续填写与团队审核
 
 - 每条先保存再显示本次没有填写的其他区域。点名称继续，点 Another time here 补同一地点的另一个 Typical 时段，点 Done 直接结束。不要求填满。填过的区域只在当前标签页内记忆，刷新或结束后清空提示记录，不影响已保存的答案。
 - 重点区域由方舟和 Sarah 共同确定。当前 [priority.json](src/collection/priority.json) 留空，确认后按地图版本配置地点 ID 数组并重新构建。例如 `{"library-demo-1":["n505"]}` 仅示范语法。重点区优先，其次同层，不使用其他人的填写记录排序。
 - Feedback / Report an issue 独立于两道题，可跳过。仅用虚构内容。离线反馈仅保存在当前浏览器，Done 后可单独导出。要在团队端看到反馈，请使用下方集中版。
-- 启动服务后，在同目录第二个终端执行 `npm run review`，在[本机审核页](http://127.0.0.1:4195/review)输入生成的临时码。30 分钟有效，重新生成或重启服务会令旧码失效。不要复制到聊天、截图、仓库或网址中。使用后退出。此码仅供可信本机测试。
 - 逐区查看候选区、异常提示和反馈，登记保留、建议并入同层参考区域、建议独立成区、无效或重新复核。审核历史保留原意见，不更改原始记录或当前统计。正式地图编辑与发布另行处理。未加入覆盖地图、自动补采任务或周末问题。
 
-## 两分钟本机验收
-
-使用 Node.js 24 和 npm，在仓库根目录运行。首次安装用 `npm ci`。无需外部账号或云资源。
-
-```sh
-npm run collection
-```
-
-1. 打开 [本机问卷](http://127.0.0.1:4195/)，保持终端运行。仅绑定 IPv4 回环地址。端口被占用时可用 `COLLECTION_PORT=4196 npm run collection`。不要用文件方式打开服务版构建产物。
-2. 在两个独立浏览器窗口或配置文件中分别填写虚构内容。试用 5F → Group study rooms → Now 和 6F → Library F → Typical → Morning。每次回答噪声和拥挤两题，可有一项 Not sure。可另试 Add a pin，点同一虚线分区会使用同一地点编号。
-3. 另开终端，进入同一仓库后执行 `npm run team`。它用当前本机操作员的临时密钥取得同一个事务快照，刷新 `.local/collection-demo/exports/` 的 Places、Observations、Coverage、Summary、Feedback、AreaHistory 六份 CSV。参与者不能获取这些文件。不要分享密钥、数据库或导出目录。
-4. 在服务终端按 Control+C 停止，再运行 `npm run collection`，重新导出确认数据仍在。测试和模拟命令不会写入这份库。若提示保存未确认，请保留当前标签页，不改答案，点 Retry。
-5. 测试排除可用 `npm run team -- exclude RECEIPT`，删除单条模拟记录用 `npm run team -- remove RECEIPT`。将 RECEIPT 替换为成功页的 32 位回执。删除不可撤销。操作后重新导出并清理旧副本。
+- 测试排除可用 `npm run team -- exclude RECEIPT`，删除单条模拟记录用 `npm run team -- remove RECEIPT`。将 RECEIPT 替换为成功页的 32 位回执。删除不可撤销。操作后重新导出并清理旧副本。
 
 ## 重现与核对
 
