@@ -1,3 +1,15 @@
+# Library check-in · 5F / 6F offline experiment
+
+Open [release/Library-5F-6F.html](release/Library-5F-6F.html) directly in Chrome after saving it locally. Use invented answers only. The eight unverified reference pins and the floor drawings come from the existing library demo. This separate experiment has no room, accounts, uploads or recommendation screen.
+
+Pick a pin or list item. Choose Now for the current Shanghai time or Typical and one explicit time block. Answer both questions. One “Not sure” is allowed and exports as a blank. Changing the visit or time block clears ratings. Submit, then choose Add another spot or Done.
+
+After Done, expand Demo CSV exports. To reopen the export screen without another entry, open the same file with `#export` appended to its URL and reload. Join the files by `place_id`, `floor_id` and `map_revision`. Only Now rows include an observation timestamp. Both timestamps are UTC. Time blocks use Asia/Shanghai. No student identity is collected. A separate local storage namespace isolates these simulated entries. Anyone with access to that browser profile can read them. Moving the file or clearing browser data may make the records inaccessible.
+
+Rebuild with `npm ci` then `npm run build:library`. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:library` (installed Chrome). The last command opens the bundled file offline using temporary browser profiles. OpenAI Codex assisted with this experimental entry and its tests.
+
+---
+
 # Hush · Find the right space for your day
 
 Cosmo Hacks 2026 · College+ · NYU Shanghai study-space demo

@@ -142,7 +142,7 @@ const context = <T extends Record<string, z.ZodType>>(fields: T) =>
       timeBlock: z.enum(blocks),
     }),
   ]);
-const noise = z.union([
+export const noise = z.union([
   z.literal(1),
   z.literal(2),
   z.literal(3),

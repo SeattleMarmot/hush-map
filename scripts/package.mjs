@@ -1,3 +1,4 @@
+import process from "node:process";
 import console from "node:console";
 import {
   mkdirSync,
@@ -11,21 +12,35 @@ import { build } from "esbuild";
 const read = (name) => readFileSync(name, "utf8");
 const url = (name, mime) =>
   "data:" + mime + ";base64," + readFileSync(name).toString("base64");
-const assets = readdirSync("dist/assets");
+const library = process.argv.includes("--library");
+const dist = library ? ".local/library-build" : "dist";
+if (library) {
+  const { build: bundle } = await import("vite");
+  await bundle({
+    build: { outDir: dist, rollupOptions: { input: "library.html" } },
+  });
+}
+const assets = readdirSync(dist + "/assets");
 function asset(extension) {
   const hits = assets.filter((x) => x.endsWith(extension));
   if (hits.length !== 1) throw Error("Unexpected output for " + extension);
-  return "dist/assets/" + hits[0];
+  return dist + "/assets/" + hits[0];
 }
-const campus = JSON.parse(read(asset(".json")));
+const campus = JSON.parse(
+  read(library ? "src/data/campus.demo.json" : asset(".json")),
+);
 const images = {};
-for (const file of ["/mark.svg", ...campus.floors.map((f) => f.mapAssetPath)]) {
-  images[file] = url("dist" + file, "image/svg+xml");
+const floors = library
+  ? campus.floors.filter((f) => f.libraryZones && [5, 6].includes(f.sortOrder))
+  : campus.floors;
+for (const file of ["/mark.svg", ...floors.map((f) => f.mapAssetPath)]) {
+  images[file] = url(dist + file, "image/svg+xml");
 }
 const data = JSON.stringify({ campus, images }).replaceAll("<", "\\u003c");
 const css = read(asset(".css")).replace(
   /url\((["']?)\/assets\/([^"')]+\.woff2)\1\)/g,
-  (_, quote, file) => "url(" + url("dist/assets/" + file, "font/woff2") + ")",
+  (_, quote, file) =>
+    "url(" + url(dist + "/assets/" + file, "font/woff2") + ")",
 );
 const js = read(asset(".js")).replace(/<\/script/gi, "<\\/script");
 const licenses = [
@@ -38,7 +53,7 @@ const licenses = [
 ]
   .map((name) => name + "\n" + read("node_modules/" + name + "/LICENSE"))
   .join("\n\n");
-const html = read("dist/index.html")
+const html = read(dist + (library ? "/library.html" : "/index.html"))
   .replace('href="/mark.svg"', 'href="' + images["/mark.svg"] + '"')
   .replace(/<link rel="stylesheet"[^>]*>/, () => "<style>" + css + "</style>")
   .replace(
@@ -57,25 +72,31 @@ const html = read("dist/index.html")
 if (/(src|href)="\//.test(html) || css.includes("/assets/"))
   throw Error("Unbundled assets");
 mkdirSync("release", { recursive: true });
-writeFileSync("release/Hush.html", html);
-writeFileSync("dist/ThirdPartyNotices.txt", licenses);
-await build({
-  entryPoints: ["scripts/room.ts"],
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  target: "node22",
-  outfile: "release/Hush-room.mjs",
-  minify: true,
-  banner: {
-    js: "/*! qrcode-generator, Copyright (c) 2009 Kazuhiko Arase. MIT. See ThirdPartyNotices.txt */",
-  },
-});
-writeFileSync(
-  "release/ThirdPartyNotices.txt",
-  licenses + "\n\nqrcode-generator\n" + read("scripts/qr-license.txt"),
-);
-const launcher = "release/同网扫码试填.command";
-writeFileSync(launcher, read("scripts/start.command"));
-chmodSync(launcher, 0o755);
-console.log("Built release/Hush.html and the optional room server.");
+if (library) {
+  writeFileSync("release/Library-5F-6F.html", html);
+  console.log("Built release/Library-5F-6F.html");
+} else await packageOriginal();
+async function packageOriginal() {
+  writeFileSync("release/Hush.html", html);
+  writeFileSync("dist/ThirdPartyNotices.txt", licenses);
+  await build({
+    entryPoints: ["scripts/room.ts"],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    outfile: "release/Hush-room.mjs",
+    minify: true,
+    banner: {
+      js: "/*! qrcode-generator, Copyright (c) 2009 Kazuhiko Arase. MIT. See ThirdPartyNotices.txt */",
+    },
+  });
+  writeFileSync(
+    "release/ThirdPartyNotices.txt",
+    licenses + "\n\nqrcode-generator\n" + read("scripts/qr-license.txt"),
+  );
+  const launcher = "release/同网扫码试填.command";
+  writeFileSync(launcher, read("scripts/start.command"));
+  chmodSync(launcher, 0o755);
+  console.log("Built release/Hush.html and the optional room server.");
+}

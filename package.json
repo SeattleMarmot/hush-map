@@ -7,6 +7,8 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "build:library": "tsc --noEmit && node scripts/package.mjs --library",
+    "test:library": "playwright test --config tests/library.config.ts",
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node scripts/package.mjs",
