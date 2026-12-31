@@ -1,51 +1,79 @@
 import type { Campus } from "../../domain/types";
 import { floorsFor, type Level } from "../../domain/layout";
 
-type Box = [number, number, number, number];
+import { footprint, type Outline, type Vertex, type Wing } from "./footprint";
+
+// Project the same north-up vertices as the floor view. East recedes to
+// the right, and the sloping south edge faces the viewer.
 type Pt = [number, number, number];
 const xy = ([x, y, z]: Pt) => [
-  470 + (x - y) * 0.935,
-  90 + (x + y) * 0.53 - z * 0.6,
+  28 + (x + y) * 0.55,
+  341 + (y - x) * 0.282 - z * 0.6,
 ];
-function face(...points: Pt[]) {
-  return points.map((p) => xy(p).join(",")).join(" ");
+function surface(outline: Outline, z: number) {
+  return outline.map(([x, y]) => xy([x, y, z]).join(",")).join(" ");
 }
-function surface([x, y, w, d]: Box, z: number) {
-  return face([x, y, z], [x + w, y, z], [x + w, y + d, z], [x, y + d, z]);
+function rect(x: number, y: number, w: number, h: number, slope = 0): Outline {
+  return [
+    [x, y],
+    [x + w, y + slope * w],
+    [x + w, y + h + slope * w],
+    [x, y + h],
+  ];
 }
-function BoxShape({
-  box,
+
+function Slab({
+  outline,
   z,
   h,
   colors,
+  frames,
 }: {
-  box: Box;
+  outline: Outline;
   z: number;
   h: number;
   colors: string[];
+  frames?: string;
 }) {
-  const [x, y, w, d] = box;
   return (
     <>
-      <polygon
-        points={face(
-          [x, y + d, z],
-          [x + w, y + d, z],
-          [x + w, y + d, z + h],
-          [x, y + d, z + h],
-        )}
-        fill={colors[1]}
-      />
-      <polygon
-        points={face(
-          [x + w, y, z],
-          [x + w, y + d, z],
-          [x + w, y + d, z + h],
-          [x + w, y, z + h],
-        )}
-        fill={colors[2]}
-      />
-      <polygon points={surface(box, z + h)} fill={colors[0]} />
+      {outline.map(([x, y], i) => {
+        const [u, v] = outline[(i + 1) % outline.length];
+        const dx = u - x,
+          dy = v - y;
+        if (dx + dy >= 0) return null;
+        const n = Math.ceil(Math.hypot(dx, dy) / 28);
+        const side = [
+          xy([x, y, z]),
+          xy([u, v, z]),
+          xy([u, v, z + h]),
+          xy([x, y, z + h]),
+        ];
+        return (
+          <g key={i}>
+            <polygon
+              points={side.join(" ")}
+              fill={colors[Math.abs(dx) > Math.abs(dy) ? 1 : 2]}
+            />
+            {frames &&
+              range(n).map((k) => {
+                const [a, b] = xy([x + (k * dx) / n, y + (k * dy) / n, z]);
+                return (
+                  <line
+                    key={k}
+                    x1={a}
+                    y1={b}
+                    x2={a}
+                    y2={b - 0.6 * h}
+                    stroke={frames}
+                    strokeWidth={k % 4 === 0 ? 3.2 : 1.45}
+                  />
+                );
+              })}
+          </g>
+        );
+      })}
+      <polygon points={surface(outline, z + h)} fill={colors[0]} />
     </>
   );
 }
@@ -71,219 +99,131 @@ function Tree({ p, i }: { p: Pt; i: number }) {
     </g>
   );
 }
-function Roof({ box, z, index }: { box: Box; z: number; index: number }) {
-  const [x, y, w, d] = box;
-  // Keep the roof garden and skylights along the length of each wing.
-  if (d > w)
-    return (
-      <g transform="translate(940 0) scale(-1 1)">
-        <Roof box={[y, x, d, w]} z={z} index={index} />
-      </g>
-    );
+
+// Roof strips follow the long axis of each wing, including the angled south.
+const roofAxes: Record<Wing, [number, number, number, number]> = {
+  N: [189, 93, 384, 0],
+  E: [739, 216, 275, 0],
+  S: [253, 660, 541, -0.245],
+  W: [76, 236, 473, 0],
+};
+function Roof({ direction, z }: { direction: Wing; z: number }) {
+  const [x, y, length, slope] = roofAxes[direction];
+  const along = (a: number, b: number): Vertex =>
+    direction === "W" || direction === "E"
+      ? [x + b, y + a]
+      : [x + a, y + b + slope * a];
+  const strip = (a: number, b: number, w: number, h: number): Outline => {
+    const pts = [
+      along(a, b),
+      along(a + w, b),
+      along(a + w, b + h),
+      along(a, b + h),
+    ];
+    return direction === "W" || direction === "E" ? pts.reverse() : pts;
+  };
   return (
-    <>
-      <BoxShape
-        box={[x + 6, y + 6, w - 12, d - 12]}
+    <g pointerEvents="none">
+      <Slab
+        outline={strip(0, 0, length * 0.57, 49)}
         z={z}
-        h={2}
-        colors={["#e2e5ee", "#fff", "#f5f6fc"]}
+        h={7}
+        colors={["#e2e7f1", "#adb4c6", "#92a0b6"]}
       />
-      <BoxShape
-        box={[x + 16, y + 10, w * 0.55, d * 0.37]}
-        z={z + 2}
-        h={10}
-        colors={white}
-      />
-      {range(6).map((i) => (
-        <BoxShape
+      {range(7).map((i) => (
+        <polygon
           key={i}
-          box={[x + 21 + i * w * 0.082, y + 13, w * 0.065, d * 0.29]}
-          z={z + 12}
-          h={2}
-          colors={["#a9bdd0", "#91a6bc", "#6a809f"]}
+          points={surface(
+            strip(length * (0.012 + i * 0.079), 6, length * 0.065, 37),
+            z + 8,
+          )}
+          fill="#a0b8d0"
+          stroke="#fff"
+          strokeWidth="2"
         />
       ))}
-      <BoxShape
-        box={[x + w * 0.66, y + 19, w * 0.29, d * 0.48]}
-        z={z + 2}
-        h={4}
+      <Slab
+        outline={strip(length * 0.61, 0, length * 0.39, 55)}
+        z={z}
+        h={5}
         colors={turf}
       />
       {range(4).map((i) => (
         <Tree
           key={i}
-          p={[x + w * (0.697 + i * 0.072), y + d * 0.49, z + 6]}
-          i={index + i}
+          p={[...along(length * (0.66 + i * 0.095), 27), z + 5]}
+          i={i}
         />
       ))}
-      {index % 2 === 0 ? (
-        <>
-          {range(3).map((i) => (
-            <BoxShape
-              key={i}
-              box={[x + 15, y + d - 11 - i * 7, w * 0.48, 5]}
-              z={z + 2}
-              h={3}
-              colors={white}
-            />
-          ))}
-        </>
-      ) : (
-        <BoxShape
-          box={[x + 15, y + d - 26, w * 0.54, 15]}
-          z={z + 2}
-          h={5}
-          colors={turf}
-        />
-      )}
-    </>
+    </g>
   );
 }
 function Storey({
-  box,
+  outline,
   z,
   selected,
-  index,
+  direction,
   top,
 }: {
-  box: Box;
+  outline: Outline;
   z: number;
   selected: boolean;
-  index: number;
+  direction: Wing;
   top: boolean;
 }) {
-  const [x, y, w, d] = box;
   const slab = selected ? violet : white;
   const glass = selected
     ? ["#9680f7", "#a99af7", "#7962d9"]
     : ["#8798b0", "url(#sky)", "url(#shade)"];
   return (
     <>
-      <BoxShape box={box} z={z} h={7} colors={slab} />
-      <BoxShape
-        box={[x + 4, y + 4, w - 8, d - 8]}
-        z={z + 7}
+      <Slab outline={outline} z={z} h={6} colors={slab} />
+      <Slab
+        outline={outline}
+        z={z + 6}
         h={20}
         colors={glass}
+        frames={slab[0]}
       />
-      {range(13).map((i) => (
-        <g key={i}>
-          <BoxShape
-            box={[
-              x + 4 + (i * (w - 11)) / 12,
-              y + d - 5,
-              i % 4 === 0 ? 4 : 1.5,
-              4,
-            ]}
-            z={z + 7}
-            h={20}
-            colors={slab}
-          />
-          <BoxShape
-            box={[
-              x + w - 5,
-              y + 4 + (i * (d - 11)) / 12,
-              4,
-              i % 4 === 0 ? 4 : 1.5,
-            ]}
-            z={z + 7}
-            h={20}
-            colors={slab}
-          />
-        </g>
-      ))}
-      <BoxShape box={box} z={z + 27} h={4} colors={slab} />
-      {top && <Roof box={box} z={z + 31} index={index} />}
+      <Slab outline={outline} z={z + 26} h={5} colors={slab} />
+      {top && <Roof direction={direction} z={z + 31} />}
     </>
   );
 }
-// Conceptual pinwheel around a shared court. The links imply continuity
-// only and carry no floor, entrance or navigation information.
-const wings: Box[] = [
-  [40, 152, 76, 278],
-  [40, 40, 278, 76],
-  [354, 40, 76, 278],
-  [152, 354, 278, 76],
+
+const base: Outline = [
+  [0, 0],
+  [915, 0],
+  [915, 690],
+  [0, 915],
 ];
-const links: Box[][] = [
-  [[48, 116, 60, 36]],
-  [],
-  [[318, 48, 36, 60]],
-  [
-    [116, 362, 36, 60],
-    [362, 318, 60, 36],
-  ],
+const garden: Outline = [
+  [216, 213],
+  [669, 213],
+  [669, 491],
+  [216, 602],
 ];
-function Link({ box }: { box: Box }) {
-  const [x, y, w, d] = box;
-  return (
-    <g pointerEvents="none">
-      <BoxShape box={box} z={11} h={5} colors={white} />
-      <BoxShape
-        box={box}
-        z={16}
-        h={51}
-        colors={["#b4d1db", "url(#sky)", "url(#shade)"]}
-      />
-      {range(5).map((i) => (
-        <g key={i}>
-          <BoxShape
-            box={[x + (i * (w - 2)) / 4, y + d - 2, 2, 2]}
-            z={16}
-            h={51}
-            colors={white}
-          />
-          <BoxShape
-            box={[x + w - 2, y + (i * (d - 2)) / 4, 2, 2]}
-            z={16}
-            h={51}
-            colors={white}
-          />
-        </g>
-      ))}
-      <BoxShape box={box} z={67} h={6} colors={white} />
-      <polygon
-        points={surface([x + 4, y + 4, w - 8, d - 8], 73)}
-        fill="#ced9e8"
-      />
-    </g>
-  );
-}
-const garden: Pt[] = [
-  [140, 147, 16],
-  [167, 141, 16],
-  [209, 141, 16],
-  [285, 146, 16],
-  [321, 159, 16],
-  [143, 203, 16],
-  [143, 251, 16],
-  [151, 285, 16],
-  [313, 194, 16],
-  [325, 246, 16],
-  [197, 289, 16],
-  [268, 264, 16],
-  [292, 278, 16],
+const trees: Vertex[] = [
+  [211, 300],
+  [210, 391],
+  [219, 465],
+  [310, 229],
+  [352, 231],
+  [493, 236],
+  [611, 234],
+  [676, 303],
+  [672, 380],
+  [637, 487],
+  [492, 528],
+  [420, 556],
+  [287, 582],
 ];
-const grove: Pt[] = [
-  [24, 358, 5],
-  [23, 389, 5],
-  [37, 449, 5],
-  [74, 450, 5],
-  [98, 448, 5],
-  [171, 450, 5],
-  [207, 450, 5],
-  [299, 450, 5],
-  [329, 449, 5],
-  [404, 448, 5],
-  [446, 404, 5],
-  [446, 379, 5],
-  [446, 302, 5],
-  [446, 231, 5],
-  [448, 207, 5],
-  [446, 136, 5],
-  [446, 105, 5],
-  [448, 63, 5],
-];
+const label: Record<Wing, Vertex> = {
+  N: [324, 120],
+  E: [796, 300],
+  S: [583, 631],
+  W: [104, 492],
+};
 export function Model({
   preview,
   campus,
@@ -299,23 +239,10 @@ export function Model({
 }) {
   const buildings = campus.buildings.map((b) => {
     const index = ["N", "E", "S", "W"].indexOf(b.direction);
-    const box = wings[index],
-      floors = floorsFor(campus, b.buildingId).reverse();
-    const [x, y, w, d] = box;
-    const [left, top] = xy([
-      x + w * [0.5, 0.74, 0.5, 0.34][index],
-      y + d * [0.61, 0.5, 0.56, 0.83][index],
-      floors.length * 31 + [54, 70, 37, -60][index],
-    ]);
-    return {
-      ...b,
-      index,
-      box,
-      floors,
-      left,
-      top,
-      active: b.buildingId === wing,
-    };
+
+    const floors = floorsFor(campus, b.buildingId).reverse();
+    const [left, top] = xy([...label[b.direction], floors.length * 31 + 32]);
+    return { ...b, index, floors, left, top, active: b.buildingId === wing };
   });
   return (
     <div className="model">
@@ -331,73 +258,51 @@ export function Model({
             <feGaussianBlur stdDeviation="12" />
           </filter>
         </defs>
+
         <polygon
-          points={surface([0, 0, 470, 470], -23)}
+          points={surface(base, -23)}
           fill="#4f518f"
           opacity=".24"
           filter="url(#blur)"
         />
-        <BoxShape
-          box={[0, 0, 470, 470]}
+        <Slab
+          outline={base}
           z={-15}
           h={9}
           colors={["#d1d7eb", "#c6cee7", "#abb5d4"]}
         />
-        <BoxShape
-          box={[0, 0, 470, 470]}
+        <Slab
+          outline={base}
           z={-6}
-          h={9}
-          colors={["#f9faff", "#e6eaf7", "#cdd3eb"]}
+          h={17}
+          colors={["#fbfaf6", "#e6eaf7", "#cdd3eb"]}
         />
-        {range(19).map((i) => (
-          <g key={i} stroke="#e7e9f3" strokeWidth="1">
-            <polyline points={face([i * 25, 0, 3], [i * 25, 470, 3])} />
-            <polyline points={face([0, i * 25, 3], [470, i * 25, 3])} />
-          </g>
-        ))}
-        <BoxShape box={[18, 18, 434, 434]} z={3} h={2} colors={turf} />
-        <BoxShape box={[33, 33, 404, 404]} z={5} h={6} colors={white} />
-        <BoxShape
-          box={[116, 116, 238, 238]}
-          z={11}
-          h={1}
-          colors={["#e4e6ee", "#fff", "#fff"]}
-        />
-        <BoxShape box={[132, 132, 206, 206]} z={12} h={2} colors={white} />
-        <BoxShape box={[153, 153, 159, 159]} z={14} h={2} colors={turf} />
+        <Slab outline={garden} z={11} h={3} colors={turf} />
         {range(6).map((i) => (
           <polygon
             key={i}
-            points={surface([153 + i * 26.5, 153, 13.25, 159], 16)}
+            points={surface(rect(220 + i * 74, 219, 37, 375 - i * 18), 14)}
             fill="#b6d3b1"
           />
         ))}
-        {garden.map((p, i) => (
-          <Tree key={i} p={p} i={i} />
+        {trees.map(([x, y], i) => (
+          <Tree key={i} p={[x, y, 14]} i={i} />
         ))}
-        {[1, 2, 0, 3].map((id) => {
-          const { index, box, floors, active, buildingId } = buildings.find(
+        {[1, 0, 2, 3].map((id) => {
+          const { direction, floors, active, buildingId } = buildings.find(
             (b) => b.index === id,
           )!;
+          const at = floors.findIndex((f) => f.sortOrder === current.order);
           return (
             <g
               key={buildingId}
-              data-direction={
-                campus.buildings.find((b) => b.buildingId === buildingId)
-                  ?.direction
-              }
-              className={active ? "focusedWing" : ""}
+              data-direction={direction}
+              className={active ? "focusedWing" : wing ? "mutedWing" : ""}
             >
-              {links[id].map((bridge, i) => (
-                <Link key={i} box={bridge} />
-              ))}
               {floors.map((f, i) => {
-                const onLevel = f.sortOrder === current.order;
-                const selected = onLevel && (!wing || active);
-                const at = floors.findIndex(
-                  (layer) => layer.sortOrder === current.order,
-                );
-                const lift = at >= 0 ? (i > at ? 22 : onLevel ? 11 : 0) : 0;
+                const selected = i === at && (!wing || active);
+                const lift = at < 0 ? 0 : i > at ? 32 : i === at ? 11 : 0;
+                const outline = footprint(f.floorId)[direction];
                 return (
                   <g
                     className={
@@ -407,34 +312,42 @@ export function Model({
                     }
                     style={{ translate: "0 " + -lift + "px" }}
                     key={f.floorId}
+                    data-floor={f.floorId}
                     onClick={() => choose(buildingId)}
                   >
                     <Storey
-                      box={box}
+                      outline={outline}
+                      direction={direction}
                       z={11 + i * 31}
                       selected={selected}
-                      index={index}
                       top={i === floors.length - 1}
                     />
                   </g>
                 );
               })}
-              {active && !floors.some((f) => f.sortOrder === current.order) && (
+              {active && at < 0 && (
                 <polygon
                   pointerEvents="none"
-                  points={surface(box, 11 + 31 * floors.length + 3)}
+                  points={surface(
+                    footprint(floors[floors.length - 1].floorId)[direction],
+                    11 + 31 * floors.length + 3,
+                  )}
                   fill="#7450db28"
                   stroke="#6842df"
                   strokeWidth="4"
-                  strokeDasharray="9 5"
                 />
               )}
             </g>
           );
         })}
-        {grove.map((p, i) => (
-          <Tree key={i} p={p} i={i} />
-        ))}
+        <g pointerEvents="none">
+          {range(14).map((i) => (
+            <Tree key={i} p={[64 + i * 60, 879 - i * 14.7, 11]} i={i} />
+          ))}
+          {range(7).map((i) => (
+            <Tree key={i} p={[12, 109 + i * 93, 11]} i={i + 2} />
+          ))}
+        </g>
       </svg>
       {buildings.map((b) => (
         <button

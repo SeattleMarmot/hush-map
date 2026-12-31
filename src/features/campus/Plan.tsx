@@ -1,4 +1,10 @@
 import { useState } from "react";
+import {
+  footprint,
+  labelPoints,
+  westBeyondLibrary,
+  type Wing,
+} from "./footprint";
 import { MapPin } from "lucide-react";
 import {
   wingAt,
@@ -12,11 +18,14 @@ import { Meter, nameOf } from "../summary/Noise";
 type Rect = [number, number, number, number];
 // The outer ring is context, not an assertion about unmapped floor space.
 // Library artwork is a single north-up sheet, even where it spans two wings.
+const position = ([x, y]: [number, number]) => ({
+  left: (x + 62) / 10.24 + "%",
+  top: (y + 50) / 9.6 + "%",
+});
 const box = ([x, y, w, h]: Rect) => ({
-  left: (x + 65) / 10.3 + "%",
-  top: (y + 57) / 8.3 + "%",
-  width: w / 10.3 + "%",
-  height: h / 8.3 + "%",
+  ...position([x, y]),
+  width: w / 10.24 + "%",
+  height: h / 9.6 + "%",
 });
 function fit([x, y, w, h]: Rect, ratio: number): Rect {
   const width = Math.min(w, h * ratio),
@@ -56,16 +65,17 @@ export function Plan({
   const library = level.plans.find((f) => f.libraryZones);
   const shared =
     library && new Set(library.libraryZones!.map((z) => z.buildingId)).size > 1;
-  const northEnd = library && !shared ? 290 : 223;
-  const bounds: Record<string, Rect> = {
-    N: [26, 36, 848, northEnd - 36],
-    W: [26, northEnd, 178, 549 - northEnd],
-    E: [696, northEnd, 178, 549 - northEnd],
-    S: [26, 549, 848, 133],
+  const outline = footprint(...level.plans.map((f) => f.floorId));
+  // Content frames are independent of the silhouette and its focus overlay.
+  const bounds: Record<Wing, Rect> = {
+    N: [183, 41, 490, 138],
+    W: [46, 295, 138, 230],
+    E: [710, 215, 161, 295],
+    S: [385, 609, 230, 100],
   };
   const wings = campus.buildings.map((b) => ({
     ...b,
-    rect: bounds[b.direction],
+    points: outline[b.direction].join(" "),
     plan: planFor(level, b.buildingId),
   }));
   function directionOf(f: Level["plans"][number]) {
@@ -118,27 +128,47 @@ export function Plan({
   return (
     <div className={"plan ringPlan " + (placing ? "placing" : "")}>
       <div className="ring" data-level={level.order}>
-        <div
-          className="court"
-          style={box([204, northEnd, 492, 549 - northEnd])}
+        <svg
+          className="siteOutline"
+          viewBox="-62 -50 1024 960"
+          aria-hidden="true"
         >
-          <span>Courtyard</span>
-        </div>
-        {wings.map((b) => (
-          <div
-            key={b.direction}
-            className={"wingBase " + (!b.plan ? "unmapped" : "")}
-            style={box(b.rect)}
-          >
-            {!b.plan && <span>Map unavailable</span>}
-          </div>
-        ))}
+          <defs>
+            <pattern
+              id="lawn"
+              width="96"
+              height="10"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect width="96" height="10" fill="#e6efe7" />
+              <rect width="48" height="10" fill="#eef5ee" />
+            </pattern>
+          </defs>
+          <polygon points="153,144 730,144 730,539 153,682" fill="url(#lawn)" />
+          <polygon
+            points="204,214 686,214 686,510 204,628"
+            fill="none"
+            stroke="#fafbf8"
+            strokeWidth="12"
+          />
+          {wings.map((b) => (
+            <polygon
+              key={b.direction}
+              className={"wingBase " + (!b.plan ? "unmapped" : "")}
+              points={b.points}
+            />
+          ))}
+          {library?.floorId === "library-5" && (
+            <polygon points={westBeyondLibrary.join(" ")} fill="#d5d9e5" />
+          )}
+        </svg>
+        <span className="court">Courtyard</span>
         {level.plans.map((f) => {
           const [minX, minY, w, h] = f.viewBox;
           const direction = directionOf(f);
           const turn = turned(f);
           const frame = f.libraryZones
-            ? fit([0, 0, 900, shared ? 580 : 370], w / h)
+            ? fit([26, 10, 684, (shared ? 580 : 370) * 0.76], w / h)
             : fit(bounds[direction], turn ? h / w : w / h);
           return (
             <div
@@ -204,6 +234,12 @@ export function Plan({
                         key={p.placeId}
                         className="marker"
                         data-across={p.wing !== f.buildingId || undefined}
+                        data-left-label={
+                          (f.libraryZones &&
+                            p.xNorm < 0.2 &&
+                            p.wing === f.buildingId) ||
+                          undefined
+                        }
                         data-spot-wing={p.wing}
                         style={pos(p, turn)}
                         aria-label={p.label + ", " + nameOf(summaries[i])}
@@ -223,23 +259,35 @@ export function Plan({
             </div>
           );
         })}
+        <svg
+          className="siteOverlay"
+          viewBox="-62 -50 1024 960"
+          aria-hidden="true"
+        >
+          {wings.map((b) => (
+            <polygon
+              key={b.direction}
+              className={"wingZone " + (!b.plan ? "unknown" : "")}
+              points={b.points}
+              data-direction={b.direction}
+              data-active={wing === b.buildingId}
+              data-dim={!!wing && wing !== b.buildingId}
+              onClick={suggesting ? undefined : () => choose(b.buildingId)}
+            />
+          ))}
+        </svg>
         {wings.map((b) => (
-          <div
-            key={b.buildingId}
-            className={"wingZone " + (!b.plan ? "unknown" : "")}
-            data-direction={b.direction}
-            style={box(b.rect)}
-            data-active={wing === b.buildingId}
-            onClick={suggesting ? undefined : () => choose(b.buildingId)}
+          <button
+            key={b.direction}
+            className="wingKey"
+            style={position(labelPoints[b.direction])}
+            aria-label={b.label}
+            aria-pressed={wing === b.buildingId}
+            disabled={suggesting}
+            onClick={() => choose(b.buildingId)}
           >
-            <button
-              aria-label={b.label}
-              aria-pressed={wing === b.buildingId}
-              disabled={suggesting}
-            >
-              {b.direction}
-            </button>
-          </div>
+            {b.direction}
+          </button>
         ))}
       </div>
       {failed ? (

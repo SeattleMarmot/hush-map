@@ -1389,9 +1389,14 @@ aside:has(.mapNote) .row {
     height: 58px;
   }
 }
-@media (max-width: 600px) {
-  .marker[data-across] span:last-child {
+@container (max-width:600px) {
+  .librarySheet .marker[data-left-label] span:last-child {
     top: 50%;
+    right: calc(100% + 3px);
+    transform: translateY(-50%);
+  }
+  .marker[data-across] span:last-child {
+    top: calc(50% + 7px);
     transform: translateY(-50%);
     left: calc(100% + 48px);
   }
@@ -1404,6 +1409,8 @@ aside:has(.mapNote) .row {
     height: 1px;
     top: 50%;
   }
+}
+@media (max-width: 600px) {
   .rail:has(button:nth-of-type(6)) button {
     width: 36px;
   }
@@ -1452,15 +1459,14 @@ aside:has(.mapNote) .row {
 }
 .ring {
   position: relative;
-  width: min(100cqw, 124.09cqh);
-  aspect-ratio: 1030/830;
+  width: min(100cqw, 106.6667cqh);
+  aspect-ratio: 1024/960;
   container-type: inline-size;
   isolation: isolate;
 }
 .ring .paper,
 .court,
-.wingBase,
-.wingZone {
+.wingKey {
   position: absolute;
 }
 .ring .paper {
@@ -1487,120 +1493,102 @@ aside:has(.mapNote) .row {
 .ringPlan .notice {
   z-index: 6;
 }
-.wingBase,
-.wingZone {
-  border-radius: 7px;
+
+.siteOutline,
+.siteOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.siteOutline {
+  filter: drop-shadow(0 6px 6px #47476819);
+}
+.siteOverlay {
+  z-index: 2;
 }
 .wingBase {
-  box-shadow: 0 3px 10px #34336310;
+  fill: #e4defb;
 }
 .wingBase.unmapped {
-  background: repeating-linear-gradient(135deg, #e7e9f0 0 6px, #dfe2ec 6px 7px);
-  display: grid;
-  place-items: center;
-  color: #60657a;
-  font-size: clamp(10px, 2.1cqw, 14px);
-  font-weight: 560;
-  line-height: 1.25;
-  text-align: center;
+  fill: #d5d9e5;
 }
 .court {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(
-    90deg,
-    #eef5ee 25%,
-    #e7f0e8 25% 50%,
-    #eef5ee 50% 75%,
-    #e7f0e8 75%
-  );
-  background-size: 42% 100%;
-  border: clamp(6px, 1.7cqw, 13px) solid #fafbf8;
-  box-shadow: inset 0 0 0 1px #d7e4dc;
-}
-.court span {
-  font-size: clamp(10px, 2.3cqw, 14px);
+  left: 49%;
+  top: 47%;
+  transform: translate(-50%, -50%);
   color: #4c685c;
+  font-size: clamp(10px, 2.25cqw, 14px);
   font-weight: 580;
+  pointer-events: none;
 }
 .wingZone {
+  fill: #7846e716;
+  stroke: #9888d4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  pointer-events: fill;
   cursor: pointer;
-  z-index: 2;
-  border: 2px solid #a699dc;
-  background: #8766ed12;
   transition:
-    background 0.2s,
-    border-color 0.2s,
-    box-shadow 0.2s;
+    fill 0.2s,
+    stroke 0.2s;
 }
 .wingZone.unknown {
-  border-color: #c8cedc;
-  background: transparent;
+  fill: transparent;
+  stroke: #bac0d3;
 }
-.wingZone:has(:disabled) {
-  pointer-events: none;
-  opacity: 1;
+.wingZone[data-dim="true"] {
+  fill: #3337562e;
+  stroke: #9da3bc;
 }
-.wingZone:is(:hover, :focus-within) {
-  border-color: #7755dc;
+.wingZone:hover {
+  stroke: #7051c8;
 }
 .wingZone[data-active="true"] {
-  border-color: #6842df;
-  background: #754de72e;
-  box-shadow:
-    inset 0 0 0 1px #6842df,
-    0 0 0 3px #8062ed27;
-  z-index: 3;
+  stroke: #6443dc;
+  stroke-width: 2.5;
+  fill: #8252e943;
 }
 .wingZone.unknown[data-active="true"] {
-  background: #795fe509;
-  border-style: dashed;
-  box-shadow: 0 0 0 3px #8062ed27;
+  fill: #9d8aea2e;
+  stroke-width: 2;
 }
-.wingZone button {
+.ringPlan.placing .wingZone {
+  pointer-events: none;
+}
+.wingKey {
   display: grid;
   place-items: center;
-  position: absolute;
-  background: white;
-  box-shadow: 0 2px 8px #30234a24;
+  transform: translate(-50%, -50%);
+  z-index: 3;
   width: clamp(28px, 6.3cqw, 39px);
   aspect-ratio: 1;
   border-radius: 50%;
   color: #5337b3;
+  background: white;
+  box-shadow: 0 2px 8px #30234a24;
   font-size: clamp(13px, 3cqw, 17px);
+  font-weight: 750;
   border: 1px solid #dfdbef;
 }
-.wingZone.unknown button {
-  color: #5a6176;
-}
-.wingZone[data-active="true"] button {
+.wingKey[aria-pressed="true"],
+.wingKey:hover {
   background: #6443dc;
   color: white;
   border-color: #6443dc;
 }
-.wingZone[data-direction="N"] button {
-  left: 10%;
-  top: 0;
-  transform: translate(-50%, -71%);
+.wingKey:disabled {
+  opacity: 1;
 }
-.wingZone[data-direction="S"] button {
-  right: 10%;
-  bottom: 0;
-  transform: translate(50%, 71%);
-}
-.wingZone[data-direction="W"] button {
-  left: 0;
-  bottom: 12%;
-  transform: translate(-97%, 50%);
-}
-.wingZone[data-direction="E"] button {
-  right: 0;
-  top: 15%;
-  transform: translate(97%, -50%);
+.mutedWing {
+  filter: brightness(0.84) saturate(0.72);
 }
 .ringPlan .demoSheet .marker {
-  width: clamp(24px, 4.6cqw, 32px);
-  height: clamp(24px, 4.6cqw, 32px);
+  width: clamp(18px, 6.6cqw, 32px);
+  height: clamp(18px, 6.6cqw, 32px);
   border-width: 1px;
 }
 .ringPlan .demoSheet .meter {
@@ -1628,16 +1616,12 @@ aside:has(.mapNote) .row {
 @container (max-width:490px) {
   .ring .librarySheet .marker,
   .ring .librarySheet .meter {
-    width: 30px;
-    height: 30px;
+    width: 27px;
+    height: 27px;
   }
   .ring .librarySheet .marker span:last-child {
     font-size: 10px;
     padding: 2px 4px;
-  }
-  .wingBase.unmapped {
-    font-size: 9px;
-    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 600px) {
@@ -1664,18 +1648,4 @@ aside:has(.mapNote) .row {
     gap: 5px;
     font-size: 18px;
   }
-}
-
-.ring .wingZone button {
-  font-weight: 750;
-}
-.ring .wingZone button:disabled {
-  opacity: 1;
-}
-.wingBase:not(.unmapped) {
-  background: repeating-linear-gradient(
-    90deg,
-    #f0eff9 0 20px,
-    #e6e6f4 20px 21px
-  );
 }

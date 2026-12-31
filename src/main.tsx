@@ -568,13 +568,13 @@ function App({ repo }: { repo: ReportRepository }) {
                       (isLibrary ? "Library · " + area : "All wings")}
                   </b>
                   {!available
-                    ? " · Map unavailable"
+                    ? " · Outline only"
                     : isLibrary
-                      ? " · Simplified plan"
-                      : " · Fictional plans"}
+                      ? " · Schematic outline"
+                      : " · Illustrative outline"}
                   <br />
                   {!available
-                    ? "The gray outline shows context only."
+                    ? "No mapped spots here · Demo noise only"
                     : isLibrary
                       ? "Pins pending verification · Demo noise only"
                       : focusEmpty

@@ -187,10 +187,29 @@ test("pending pin on portrait asset, non-zero origin and margins", async ({
   await p.locator(".plan").click({ position: { x: 2, y: 4 } });
   await expect(p.locator(".cross")).toHaveCount(0);
   const box = await plan.boundingBox();
+  // Chrome rounds pointer positions to CSS pixels. Compare storage with
+  // the click the map actually received, even for very small demo sheets.
+  await plan.evaluate((el) => {
+    el.addEventListener(
+      "click",
+      (event) => {
+        const { clientX, clientY } = event as MouseEvent;
+        const r = el.getBoundingClientRect();
+        el.setAttribute(
+          "data-test-click",
+          JSON.stringify([clientX - r.x, clientY - r.y]),
+        );
+      },
+      { once: true, capture: true },
+    );
+  });
   const position = { x: box!.width * 0.32, y: box!.height * 0.68 };
   if (isMobile) await plan.tap({ position });
   else await plan.click({ position });
   await expect(p.locator(".cross")).toBeVisible();
+  const [x, y] = JSON.parse((await plan.getAttribute("data-test-click"))!);
+  expect(Math.abs(position.x - x)).toBeLessThan(1.01);
+  expect(Math.abs(position.y - y)).toBeLessThan(1.01);
   await shot(p, "06-pin");
   await btn(p, "Submit suggestion").click();
   await expect(p.getByText("Suggestion pending")).toBeVisible();
@@ -202,8 +221,8 @@ test("pending pin on portrait asset, non-zero origin and margins", async ({
     status: "pending",
     source: "demoSession",
   });
-  expect(Math.abs(last.xNorm - 0.32)).toBeLessThan(0.014);
-  expect(Math.abs(last.yNorm - 0.68)).toBeLessThan(0.014);
+  expect(last.xNorm).toBeCloseTo(x / box!.width, 3);
+  expect(last.yNorm).toBeCloseTo(y / box!.height, 3);
   await p.locator(".success button").click();
   await expect(p.locator(".row")).toHaveCount(8);
   await expect(p.locator(".marker")).toHaveCount(8);
@@ -494,6 +513,13 @@ test("floor stays fixed while all four wing outlines remain in view", async ({
   await tap(btn(p, "Floor plan"));
   await expect(p.locator(".wingBase.unmapped")).toHaveCount(2);
   await expect(controls[3]).toHaveAttribute("aria-pressed", "true");
+  await expect(p.locator(".ring")).not.toContainText(/unavailable/i);
+  const south = p.locator('.wingZone[data-direction="S"]');
+  const sloping = await south.evaluate((el) => {
+    const points = (el as SVGPolygonElement).points;
+    return points[1].x > points[0].x && points[1].y < points[0].y;
+  });
+  expect(sloping).toBe(true);
   await shot(p, "west-focus");
   await checkOrientation();
   const rectangles = () =>
@@ -516,8 +542,9 @@ test("floor stays fixed while all four wing outlines remain in view", async ({
       "true",
     );
     expect(await rectangles()).toEqual(before);
+    await expect(p.locator('.wingZone[data-dim="true"]')).toHaveCount(3);
     if (i === 1 || i === 2) {
-      await expect(p.locator(".mapNote")).toContainText("Map unavailable");
+      await expect(p.locator(".mapNote")).toContainText("Outline only");
       await expect(btn(p, "Suggest a spot")).toBeDisabled();
     }
   }
