@@ -2,6 +2,7 @@ import { z } from "zod";
 import { campusSchema, noise, crowds, blocks } from "../domain/validation";
 import { campusLevels, wingAt } from "../domain/layout";
 import { blockAt } from "../domain/matching";
+import groupData from "./demo-groups.json";
 import { newId } from "../services/assets";
 
 export const periods = blocks.filter((b) => b !== "all day");
@@ -35,8 +36,24 @@ export type Answers = Pick<Row, "reportType" | "noiseLevel" | "crowd"> & {
   timeBlock?: Slot;
 };
 
+// Temporary divisions of the existing demo study zones. Replace with
+// reviewed groups when a new map revision is ready. Never store a seat tap.
+const groups: Record<
+  string,
+  {
+    zone: number;
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    place?: string;
+    pending?: string;
+  }[]
+> = groupData;
+
 export function libraryData(raw: unknown) {
   const campus = campusSchema.parse(raw);
+  campus.floors.sort((a, b) => b.sortOrder - a.sortOrder);
   const levels = campusLevels(campus)
     .filter(
       (l) => [5, 6].includes(l.order) && l.plans.every((f) => f.libraryZones),
@@ -59,6 +76,58 @@ export function libraryData(raw: unknown) {
         }),
     ),
   );
+  const areas = levels.flatMap((level) =>
+    level.plans.flatMap((floor) =>
+      groups[floor.floorId].map(({ zone: index, place, pending, ...edges }) => {
+        const bounds = floor.libraryZones![index];
+        const zone = { ...bounds, ...edges };
+        const { left, right, top, bottom, buildingId } = zone;
+        const known = spots.find(
+          (p) => p.floorId === floor.floorId && p.placeId === place,
+        );
+        if (
+          !bounds ||
+          (!known && !pending) ||
+          left < bounds.left ||
+          right > bounds.right ||
+          top < bounds.top ||
+          bottom > bounds.bottom
+        )
+          throw Error("Invalid study area");
+        const direction = campus.buildings.find(
+          (b) => b.buildingId === buildingId,
+        )!.direction;
+        const spot = known ?? {
+          placeId: "pending-" + pending,
+          floorId: floor.floorId,
+          floor: floor.label,
+          wing: buildingId,
+          direction,
+          label: "Suggested study area",
+          markerLabel: pending!.toUpperCase(),
+          xNorm: (left + right) / 2,
+          yNorm: (top + bottom) / 2,
+          mapRevision: floor.mapRevision,
+          status: "pending" as const,
+        };
+        if (
+          wingAt(floor, spot) !== buildingId ||
+          spot.xNorm < left ||
+          spot.xNorm > right ||
+          spot.yNorm < top ||
+          spot.yNorm > bottom ||
+          left >= right ||
+          top >= bottom
+        )
+          throw Error("Check demo study groups");
+        return { zone, spot };
+      }),
+    ),
+  );
+  const catalog = [
+    ...spots,
+    ...areas.map((a) => a.spot).filter((p) => p.status === "pending"),
+  ];
   const prefix =
     "hush:experiment:" +
     version +
@@ -69,7 +138,7 @@ export function libraryData(raw: unknown) {
     ":";
   const schema = recordSchema
     .refine((r) =>
-      spots.some(
+      catalog.some(
         (p) =>
           p.placeId === r.placeId &&
           p.floorId === r.floorId &&
@@ -82,7 +151,7 @@ export function libraryData(raw: unknown) {
         r.timeBlock === blockAt(Date.parse(r.observedAt!), campus.timezone),
     );
   function makeRow(id: string, answers: Answers, now = Date.now()) {
-    const spot = spots.find((p) => p.placeId === id);
+    const spot = catalog.find((p) => p.placeId === id);
     const stamp = new Date(now).toISOString();
     return schema.parse({
       ...answers,
@@ -118,7 +187,9 @@ export function libraryData(raw: unknown) {
     }
     return rows.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
   }
-  function placesCsv() {
+  function placesCsv(storage: Storage | undefined = globalThis.localStorage) {
+    const used = new Set(storage ? stored(storage).map((r) => r.placeId) : []);
+
     return csv(
       [
         "place_id",
@@ -132,18 +203,20 @@ export function libraryData(raw: unknown) {
         "status",
         "source",
       ],
-      spots.map((p) => [
-        p.placeId,
-        p.floorId,
-        p.floor,
-        p.direction,
-        p.label,
-        p.xNorm,
-        p.yNorm,
-        p.mapRevision,
-        p.status,
-        "demo",
-      ]),
+      catalog
+        .filter((p) => p.status !== "pending" || used.has(p.placeId))
+        .map((p) => [
+          p.placeId,
+          p.floorId,
+          p.floor,
+          p.direction,
+          p.label,
+          p.xNorm,
+          p.yNorm,
+          p.mapRevision,
+          p.status,
+          "demo",
+        ]),
     );
   }
   function observationsCsv(storage = localStorage) {
@@ -180,7 +253,17 @@ export function libraryData(raw: unknown) {
       ]),
     );
   }
-  return { campus, levels, spots, makeRow, save, placesCsv, observationsCsv };
+  return {
+    campus,
+    levels,
+    spots,
+    areas,
+    catalog,
+    makeRow,
+    save,
+    placesCsv,
+    observationsCsv,
+  };
 }
 function csv(headers: string[], rows: unknown[][]) {
   const escape = (v: unknown) => {

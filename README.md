@@ -1,8 +1,14 @@
-# Library check-in · 5F / 6F offline experiment
+# Campus check-in · 5F / 6F offline experiment
 
 Open [release/Library-5F-6F.html](release/Library-5F-6F.html) directly in Chrome after saving it locally. Use invented answers only. The eight unverified reference pins and the floor drawings come from the existing library demo. This separate experiment has no room, accounts, uploads or recommendation screen.
 
-Pick a pin or list item. Choose Now for the current Shanghai time or Typical and one explicit time block. Answer both questions. One “Not sure” is allowed and exports as a blank. Changing the visit or time block clears ratings. Submit, then choose Add another spot or Done.
+Start on the campus overview. Choose 5F or 6F to open only the library drawing. Zoom with + and − or pinch, drag to move, and use Fit map to reset. Keyboard users can use +, − and 0 while focusing the map. Tap a study area or select a pin or list item. Only the selected spot is marked in the close-up.
+
+Add a pin shows temporary group boundaries. Taps in an existing group share its ID. The + areas demonstrate proposed pins, one per floor. Repeated submissions in the same area share a single pending place in Places.csv. Each observation remains separate. The export stores the group center and never the exact seat. Only submitted pending areas are included. They stay out of the public list.
+
+For the next drawing pass, edit [demo-groups.json](src/collection/demo-groups.json) alongside [the manifest](src/data/campus.demo.json). Each group refers to a zero-based libraryZones index with optional normalized edges inside that zone. Use an existing place ID or a distinct pending ID. Verify groups on the new drawing and bump the map revision when replacing the schematic. These demo boundaries are approximate.
+
+Choose Now for the current Shanghai time or Typical and one explicit time block. Answer both questions. One “Not sure” is allowed and exports as a blank. Changing the visit or time block clears ratings. Submit, then choose Add another spot or Done.
 
 After Done, expand Demo CSV exports. To reopen the export screen without another entry, open the same file with `#export` appended to its URL and reload. Join the files by `place_id`, `floor_id` and `map_revision`. Only Now rows include an observation timestamp. Both timestamps are UTC. Time blocks use Asia/Shanghai. No student identity is collected. A separate local storage namespace isolates these simulated entries. Anyone with access to that browser profile can read them. Moving the file or clearing browser data may make the records inaccessible.
 

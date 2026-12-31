@@ -5,11 +5,13 @@ import {
   ChevronRight,
   ArrowLeft,
   Download,
-  BookOpen,
+  School,
   MapPin,
   CheckCircle2,
 } from "lucide-react";
-import { Plan } from "../features/campus/Plan";
+import { Model } from "../features/campus/Model";
+import { Compass } from "../features/campus/Compass";
+import { DetailMap } from "./DetailMap";
 import { anchors } from "../features/summary/Noise";
 import { crowds } from "../domain/validation";
 import { libraryData, periods, type Answers, type Slot } from "./data";
@@ -18,7 +20,7 @@ import "../theme.css";
 import "./library.css";
 
 const library = libraryData(window.hushOffline?.campus);
-type Spot = (typeof library.spots)[number];
+type Spot = (typeof library.catalog)[number];
 const times: Record<Slot, string> = {
   morning: "05–11",
   midday: "11–14",
@@ -115,6 +117,11 @@ function CheckIn({
       <p className="where">
         {place.floor} · {place.direction} · {place.markerLabel}
       </p>
+      {place.status === "pending" && (
+        <p className="tip">
+          Demo pin · Grouped with nearby tables, pending review.
+        </p>
+      )}
       <Options
         title="Which visit?"
         name="visit"
@@ -214,33 +221,43 @@ function Exports() {
 }
 
 function App() {
-  const { campus, levels, spots } = library;
+  const { campus, levels, spots, catalog, areas } = library;
+  const [preview, hover] = useState<number>();
   const [level, setLevel] = useState(levels[0]);
   const [wing, focusWing] = useState<string>();
   const [place, select] = useState<Spot>();
-  const [view, show] = useState<"pick" | "form" | "thanks" | "done">(
-    location.hash === "#export" ? "done" : "pick",
+  const [view, show] = useState<"campus" | "pick" | "form" | "thanks" | "done">(
+    location.hash === "#export" ? "done" : "campus",
   );
   const panel = useRef<HTMLDivElement>(null);
-  const last = useRef<HTMLElement | null>(null);
+  function openFloor(next: typeof level) {
+    setLevel(next);
+    focusWing(undefined);
+    hover(undefined);
+    show("pick");
+  }
+  function overview() {
+    select(undefined);
+    focusWing(undefined);
+    hover(undefined);
+    show("campus");
+  }
   useLayoutEffect(() => {
-    if (view !== "pick") {
-      panel.current?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    } else if (last.current) {
-      last.current.focus();
-      last.current = null;
-    }
+    panel.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, [view]);
   const available = spots.filter((p) =>
     level.plans.some((f) => f.floorId === p.floorId),
   );
   function pick(id: string) {
-    const spot = available.find((p) => p.placeId === id);
+    const spot = catalog.find(
+      (p) =>
+        p.placeId === id && level.plans.some((f) => f.floorId === p.floorId),
+    );
     if (!spot) return;
-    last.current = document.activeElement as HTMLElement;
+
     select(spot);
-    focusWing(spot.wing);
+
     show("form");
   }
   function back() {
@@ -253,69 +270,136 @@ function App() {
       className={"libraryApp step-" + view}
       onKeyDown={(e) => {
         if (e.key === "Escape" && view === "form") back();
+        else if (e.key === "Escape" && view === "pick") overview();
       }}
     >
       <div className="mast">
-        <BookOpen size={21} /> Library check-in <span>Offline demo</span>
+        <School size={21} /> Campus check-in <span>Offline demo</span>
       </div>
       <p className="demoHint">
         Use fictional answers only. Saved in this browser.
       </p>
       <div className="workspace">
+        {view === "campus" && (
+          <section className="atlas overview" aria-label="Campus overview">
+            <h1>Where did you study?</h1>
+            <div className="blueprint">
+              <Compass
+                plan={false}
+                active={campus.buildings
+                  .filter((b) => b.buildingId === wing)
+                  .map((b) => b.direction)}
+              />
+              <Model
+                campus={campus}
+                wing={wing}
+                preview={preview}
+                choose={(id) => focusWing(wing === id ? undefined : id)}
+              />
+            </div>
+            <p>Campus schematic · Locations pending verification</p>
+          </section>
+        )}
         {(view === "pick" || view === "form") && (
           <section
-            className="atlas"
+            className="atlas detail"
             aria-label="Library floor plan"
             inert={view !== "pick"}
           >
+            {view === "pick" && (
+              <button className="back" onClick={overview}>
+                <ArrowLeft size={16} />
+                Campus overview
+              </button>
+            )}
             <div className="floorLine">
-              <h1>Pick a spot</h1>
-              <div>
-                {levels.map((l) => (
-                  <button
-                    key={l.order}
-                    aria-pressed={l === level}
-                    onClick={() => {
-                      setLevel(l);
-                      focusWing(undefined);
-                    }}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
+              <h1>Library · {level.label}</h1>
+              {view === "pick" && (
+                <div>
+                  {levels.map((l) => (
+                    <button
+                      key={l.order}
+                      aria-pressed={level === l}
+                      onClick={() => openFloor(l)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="blueprint">
-              <Plan
-                key={level.order}
-                blind
-                campus={campus}
-                level={level}
-                wing={wing}
-                choose={(id) => focusWing(id === wing ? undefined : id)}
-                locked={false}
-                places={available}
-                summaries={[]}
-                selected={place?.placeId}
-                pick={pick}
-                suggesting={false}
-                setPoint={() => {}}
-              />
-            </div>
-            <p>Simplified map · Locations pending verification</p>
+            <DetailMap
+              key={level.order}
+              floor={level.plans[0]}
+              spots={available}
+              areas={areas.filter(
+                (a) => a.spot.floorId === level.plans[0].floorId,
+              )}
+              selected={place}
+              pick={pick}
+            />
           </section>
         )}
         <div className="entry" ref={panel} tabIndex={-1}>
-          {view === "pick" ? (
+          {view === "campus" ? (
             <>
-              <h2>Library · {level.label}</h2>
-              <p>Choose a pin or a place below.</p>
+              <h2>Choose a floor</h2>
+              <p>Library pilot · 5F and 6F only</p>
+              <div className="floorCards">
+                {levels.map((l) => {
+                  const covered = campus.buildings
+                    .filter((b) =>
+                      spots.some(
+                        (p) =>
+                          p.wing === b.buildingId &&
+                          l.plans.some((f) => f.floorId === p.floorId),
+                      ),
+                    )
+                    .reverse();
+                  return (
+                    <button
+                      key={l.order}
+                      aria-label={l.label}
+                      data-match={
+                        !!wing && covered.some((b) => b.buildingId === wing)
+                      }
+                      onMouseEnter={() => hover(l.order)}
+                      onMouseLeave={() => hover(undefined)}
+                      onFocus={() => hover(l.order)}
+                      onBlur={() => hover(undefined)}
+                      onClick={() => openFloor(l)}
+                    >
+                      <b>{l.label}</b>
+                      <span>
+                        Library
+                        <small>
+                          {covered
+                            .map((b) => b.label.replace(" Hall", ""))
+                            .join(" + ")}
+                        </small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  );
+                })}
+              </div>
+              <p role="status">
+                {wing && !spots.some((p) => p.wing === wing)
+                  ? "This wing has no demo spots yet. Choose a library floor to continue."
+                  : "Choose a floor, then tap a study area to share noise and crowd levels."}
+              </p>
+            </>
+          ) : view === "pick" ? (
+            <>
+              <h2>Pick a spot</h2>
+              <p>
+                {level.label} · {level.order === 5 ? "North + West" : "North"}
+              </p>
               <div className="spots">
                 {available.map((p) => (
                   <button
                     key={p.placeId}
                     data-place={p.placeId}
-                    data-focus={wing === p.wing}
                     onClick={() => pick(p.placeId)}
                   >
                     <MapPin size={19} />
@@ -327,9 +411,7 @@ function App() {
                   </button>
                 ))}
               </div>
-              <p className="hint">
-                Two questions about noise and crowds. No sign-in.
-              </p>
+              <p className="hint">Demo map · Locations pending verification.</p>
             </>
           ) : view === "form" && place ? (
             <CheckIn
@@ -355,7 +437,7 @@ function App() {
                 <>
                   <h2>All done</h2>
                   <p>You can close this tab.</p>
-                  <button className="doneButton" onClick={back}>
+                  <button className="doneButton" onClick={overview}>
                     Start again
                   </button>
                   <Exports />

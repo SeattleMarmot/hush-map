@@ -235,7 +235,7 @@ export function Model({
   preview?: number;
   featured?: { label: string; floor: string; open: () => void };
   campus: Campus;
-  current: Level;
+  current?: Level;
   wing?: string;
   choose: (id: string) => void;
 }) {
@@ -294,7 +294,7 @@ export function Model({
           const { direction, floors, active, buildingId } = buildings.find(
             (b) => b.index === id,
           )!;
-          const at = floors.findIndex((f) => f.sortOrder === current.order);
+          const at = floors.findIndex((f) => f.sortOrder === current?.order);
           return (
             <g
               key={buildingId}
@@ -327,7 +327,7 @@ export function Model({
                   </g>
                 );
               })}
-              {active && at < 0 && (
+              {current && active && at < 0 && (
                 <polygon
                   pointerEvents="none"
                   points={surface(
@@ -360,7 +360,7 @@ export function Model({
             left: b.left / 9.4 + "%",
             top:
               (b.top -
-                (b.floors.some((f) => f.sortOrder === current.order)
+                (b.floors.some((f) => f.sortOrder === current?.order)
                   ? 22
                   : 0)) /
                 6.1 +

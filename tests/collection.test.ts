@@ -55,3 +55,29 @@ test("a retry cannot duplicate or overwrite the original demo entry", () => {
   expect(() => db.save({ ...row, floorId: "library-5" }, storage)).toThrow();
   expect(() => db.save({ ...row, mapRevision: "other" }, storage)).toThrow();
 });
+test("group partitions cover each reference once and keep pending areas separate", () => {
+  expect(
+    db.areas
+      .filter((a) => a.spot.status === "reference")
+      .map((a) => a.spot.placeId)
+      .sort(),
+  ).toEqual(db.spots.map((p) => p.placeId).sort());
+  expect(new Set(db.catalog.map((p) => p.placeId)).size).toBe(
+    db.catalog.length,
+  );
+  for (const l of db.levels) {
+    const items = db.areas.filter((a) => a.spot.floorId === l.plans[0].floorId);
+    expect(items.filter((a) => a.spot.status === "pending")).toHaveLength(1);
+    for (const { zone: a } of items) {
+      for (const { zone: b } of items) {
+        if (a === b) continue;
+        expect(
+          a.right <= b.left ||
+            a.left >= b.right ||
+            a.bottom <= b.top ||
+            a.top >= b.bottom,
+        ).toBe(true);
+      }
+    }
+  }
+});

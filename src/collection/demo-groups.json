@@ -1,0 +1,16 @@
+{
+  "library-5": [
+    { "zone": 0, "place": "n5-c" },
+    { "zone": 1, "right": 0.48, "place": "n505" },
+    { "zone": 1, "left": 0.48, "right": 0.70, "place": "n5-a" },
+    { "zone": 1, "left": 0.70, "pending": "n5-04" },
+    { "zone": 2, "place": "w5-groups" }
+  ],
+  "library-6": [
+    { "zone": 0, "place": "n6-f" },
+    { "zone": 1, "place": "n6-e" },
+    { "zone": 2, "bottom": 0.51, "place": "n6-d" },
+    { "zone": 2, "top": 0.51, "pending": "n6-04" },
+    { "zone": 3, "place": "n606" }
+  ]
+}
