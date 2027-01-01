@@ -22,7 +22,9 @@
     "review": "node .local/collector.mjs review",
     "team": "node .local/collector.mjs export",
     "simulate": "npm run build:collection && node .local/collector.mjs simulate",
-    "test:collection": "npm run build:collection && playwright test --config tests/collection.config.ts"
+    "test:collection": "npm run build:collection && playwright test --config tests/collection.config.ts",
+    "build:floors": "esbuild scripts/floors.ts --bundle --platform=node --format=esm --packages=external --outfile=.local/build-floors.mjs && node .local/build-floors.mjs",
+    "test:floors": "npm run build:floors && playwright test --config tests/floors.config.ts"
   },
   "dependencies": {
     "react": "^19.2.1",
