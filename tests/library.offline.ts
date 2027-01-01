@@ -245,6 +245,9 @@ test("overview, zoom, pan and grouped pending pin", async ({
   await tap(button("5F"));
   const viewport = p.locator(".detailFrame");
   const drawing = p.locator(".localSheet");
+  await expect
+    .poll(() => drawing.evaluate((el) => el.clientWidth))
+    .toBeGreaterThan(160);
   const original = (await drawing.boundingBox())!;
   await tap(button("Zoom in"));
   expect((await drawing.boundingBox())!.width).toBeGreaterThan(
@@ -321,6 +324,17 @@ test("overview, zoom, pan and grouped pending pin", async ({
     await expect(p.locator("form h2")).toHaveText("Suggested study area");
     await expect(p.locator(".marker")).toHaveCount(1);
     await expect(p.locator(".groupHit,.wingZone")).toHaveCount(0);
+    // Wait for ResizeObserver to apply the new panel width before measuring.
+    await expect
+      .poll(() =>
+        viewport.evaluate((frame) => {
+          const sheet = frame
+            .querySelector(".localSheet")!
+            .getBoundingClientRect();
+          return Math.abs(sheet.width - (frame.clientWidth - 34) * 2.3);
+        }),
+      )
+      .toBeLessThan(1);
     const pin = (await p.locator(".marker").boundingBox())!,
       v = (await viewport.boundingBox())!;
     expect(Math.abs(pin.x + pin.width / 2 - v.x - v.width / 2)).toBeLessThan(2);

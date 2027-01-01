@@ -80,8 +80,10 @@ export function DetailMap({
   const moved = useRef(false);
   const center = useRef({ x: 0.5, y: 0.5 });
   const ratio = floor.viewBox[2] / floor.viewBox[3];
+  // On desktop the check-in form uses a wider column than the spot list.
+  // Keep the selected area at least 1.9× the fitted map after that resize.
   const width = selected
-    ? Math.max(1, size.width - 34) * Math.max(2.15, zoom)
+    ? Math.max(1, size.width - 34) * Math.max(2.3, zoom)
     : Math.max(1, Math.min(size.width - 34, (size.height - 36) * ratio)) * zoom;
   const height = width / ratio;
   useLayoutEffect(() => {

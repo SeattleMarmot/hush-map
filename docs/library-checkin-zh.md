@@ -60,3 +60,7 @@
 **真人试填前**　建议让两位同学在同一区域独立评分，比较“偶尔耳语”和“持续交谈”能否稳定区分。再试一处人多但好找座位的区域，验证拥挤与空位能否分开表达。最后用真机核对缩放点位、跨设备打开文件、现场区域边界和实际填写耗时。此次只用虚构数据和 Chrome 桌面、模拟触屏测试。浏览器存储不会自动跨设备同步。
 
 [问卷](../src/collection/App.tsx) · [地图交互](../src/collection/DetailMap.tsx) · [区域与归并](../src/collection/areas.ts) · [数据校验和 CSV](../src/collection/data.ts) · [单元测试](../tests/collection.test.ts) · [离线交互测试](../tests/library.offline.ts)
+
+## 合并前的团队核对
+
+这份离线采集页与 `feature/collection-review`（`93b3466`）和 Issue #6 分开维护。合并前请先对照两边的数据契约，重点检查地点与区域 ID、地图版本、审核归并状态、空位缺失值、时间字段及旧记录迁移规则。当前离线包不会向审核系统写入数据。
