@@ -37,17 +37,19 @@ const start = {
   E: ["100%", "50%"],
   W: ["0%", "50%"],
 };
-const ink = "#101113";
+const ink = "#38344f";
 export function Plan({
   drawing: d,
   focus = "all",
   standalone = false,
   details,
+  selected,
 }: {
   drawing: Drawing;
   focus?: Focus;
   standalone?: boolean;
   details?: Details;
+  selected?: number;
 }) {
   const { parts, perimeter } = paths(d);
   const bodies = parts.filter((p) => p.kind === "body");
@@ -109,6 +111,17 @@ export function Plan({
                     : "#e5e5ee"
               }
               {...frame}
+              stroke={p.kind === "outline" ? "#79798e" : ink}
+              strokeWidth={
+                p.kind === "outline"
+                  ? standalone
+                    ? 2.2
+                    : 1.2
+                  : frame.strokeWidth
+              }
+              strokeDasharray={
+                p.kind === "outline" ? (standalone ? "8 7" : "4 4") : undefined
+              }
             />
           ),
       )}
@@ -131,6 +144,7 @@ export function Plan({
         <path
           d={body}
           fill="url(#side)"
+          pointerEvents="none"
           opacity={0.39}
           style={{ mixBlendMode: "multiply" }}
         />
@@ -143,6 +157,7 @@ export function Plan({
             data-kind={p.kind}
             data-tone={tone(p)}
             d={p.shape}
+            pointerEvents="none"
             opacity={details && active ? 0.4 : 1}
             style={details && active ? { mixBlendMode: "multiply" } : undefined}
             fill={
@@ -155,6 +170,20 @@ export function Plan({
           />
         ))}
       <path d={perimeter} fill="none" {...frame} />
+      {details && selected !== undefined && details.items[selected] && (
+        <polygon
+          data-selected={selected}
+          points={details.items[selected].outline
+            .map((p) => project(p, d.width, d.height).join(","))
+            .join(" ")}
+          fill="#6d42ef"
+          fillOpacity={0.14}
+          stroke="#5c31cc"
+          strokeWidth={3}
+          vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />
+      )}
     </svg>
   );
 }

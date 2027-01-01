@@ -4,11 +4,11 @@ import type { Drawing, Details } from "./geometry";
 const keys = {
   room: ["房间", "#fae8d4"],
   partition: ["未标号分区", "#e9e8e5"],
-  area: ["走廊与开放区", "#e5f1ed"],
+  area: ["开放或未细分", "#e5f1ed"],
   stairs: ["楼梯", "#a8dcca"],
   lift: ["电梯", "#d9cefa"],
   wc: ["卫生间", "#a9ddf6"],
-  blue: ["卫生间待核实", "#c4e6f9"],
+  blue: ["用途待核实", "#c4e6f9"],
   unknown: ["蓝块待核实", "#dcebf6"],
 };
 export const openAreaFill = keys.area[1];
@@ -35,7 +35,7 @@ function mark(kind: Kind) {
   if (kind === "wc" || kind === "blue" || kind === "unknown")
     return (
       <text fontSize={kind === "unknown" ? 14 : 9.8} y="3.4" fill="#17486d">
-        {kind === "wc" ? "WC" : kind === "blue" ? "WC?" : "?"}
+        {kind === "wc" ? "WC" : "?"}
       </text>
     );
 }
@@ -63,7 +63,7 @@ export function Legend({ data }: { data: Details }) {
                     height="18"
                     rx="4"
                     fill={keys[k][1]}
-                    stroke="#191a1c"
+                    stroke="#585362"
                     strokeDasharray={
                       k === "blue" || k === "unknown" ? "3 2" : undefined
                     }
@@ -89,7 +89,7 @@ export function Rooms({
   body: string;
   standalone: boolean;
 }) {
-  const entries = data.items.map((item) => {
+  const entries = data.items.map((item, index) => {
     const points = item.outline.map((p) =>
       project(p, d.width, d.height).map((n) => +n.toFixed(3)),
     );
@@ -128,7 +128,7 @@ export function Rooms({
       height * 0.49,
     );
     const m = Math.min(1.6, width / 24, height / 21);
-    return { ...item, points: points.join(" "), x, y, size, m };
+    return { ...item, index, points: points.join(" "), x, y, size, m };
   });
   return (
     <g data-rooms={data.floorId} {...font}>
@@ -144,13 +144,14 @@ export function Rooms({
             key={String(stairs)}
             clipPath={stairs ? undefined : "url(#floor-body)"}
           >
-            {group.map(({ kind, label, points }, i) => (
+            {group.map(({ kind, label, points, index }, i) => (
               <polygon
                 key={i}
                 data-space={kind}
+                data-item={standalone ? undefined : index}
                 points={points}
                 fill={keys[kind][1]}
-                stroke={kind === "area" ? "none" : "#191a1c"}
+                stroke={kind === "area" ? "none" : "#585362"}
                 strokeWidth={standalone ? 1.55 : 0.8}
                 vectorEffect={standalone ? undefined : "non-scaling-stroke"}
                 strokeDasharray={
@@ -165,6 +166,7 @@ export function Rooms({
                 <text
                   key={i}
                   data-room={label}
+                  pointerEvents="none"
                   x={x}
                   y={y + size * 0.34}
                   fill="#24222a"
@@ -174,7 +176,12 @@ export function Rooms({
                 </text>
               ) : (
                 mark(kind) && (
-                  <g key={i} transform={`translate(${x} ${y}) scale(${m})`}>
+                  <g
+                    key={i}
+                    data-symbol=""
+                    pointerEvents="none"
+                    transform={`translate(${x} ${y}) scale(${m})`}
+                  >
                     {mark(kind)}
                   </g>
                 )

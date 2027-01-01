@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Scan,
   ShieldCheck,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { directions, correction } from "./levels";
 import { MapPanel } from "./MapPanel";
@@ -17,6 +19,7 @@ const { test, sheets }: { test: boolean; sheets: Sheet[] } = JSON.parse(
   document.getElementById("sheets")!.textContent!,
 );
 const names = { N: "北", E: "东", S: "南", W: "西" };
+const privateLayer = sheets.some((s) => s.details);
 const total = sheets.filter((s) => s.drawing).length;
 function Guide({ focus }: { focus: Focus }) {
   return (
@@ -45,10 +48,15 @@ function Guide({ focus }: { focus: Focus }) {
   );
 }
 function Atlas() {
-  const [index, setIndex] = useState(2);
+  const [index, setIndex] = useState(() => {
+    const start = sheets.findIndex(
+      (s) => s.floorId === window.location.hash.slice(1),
+    );
+    return start < 0 ? 2 : start;
+  });
   const [focus, setFocus] = useState<Focus>("all");
   const [show, setShow] = useState(true);
-  const { drawing: d, label, sourceUp, details } = sheets[index];
+  const { drawing: d, label, sourceUp, details, note } = sheets[index];
   const edge = d?.pieces.some((p) => p.kind === "outline");
   const link = d?.pieces.find((p) => p.kind === "terrace" || p.kind === "link");
   const known = focus === "all" || d?.pieces.some((p) => p.direction === focus);
@@ -56,6 +64,12 @@ function Atlas() {
   const change = (next: number) => {
     if (!sheets[next]) return;
     setIndex(next);
+    // A fragment only contains the stable floor ID. No data goes to storage.
+    try {
+      window.history.replaceState(null, "", "#" + sheets[next].floorId);
+    } catch {
+      /* Some file viewers block history changes. The map still works. */
+    }
     setFocus("all");
   };
   return (
@@ -69,7 +83,7 @@ function Atlas() {
         </div>
         <div className="private">
           <ShieldCheck size={16} />
-          {test ? "测试图形 · 非校园" : "本地核对"}
+          {test ? "测试图形 · 非校园" : privateLayer ? "本地核对" : "纯轮廓"}
         </div>
       </header>
       <div className="heading">
@@ -77,10 +91,14 @@ function Atlas() {
           上海纽约大学 <span>· 楼层核对</span>
         </h1>
         <div className="progress">
-          <span>{total} / 11 层有草图</span>
+          <span>{total} / 11 层已载入</span>
           <div aria-hidden="true">
             {sheets.map((s) => (
-              <i key={s.floorId} data-ready={!!s.drawing} />
+              <i
+                key={s.floorId}
+                data-ready={!!s.drawing}
+                data-now={s.floorId === sheets[index].floorId}
+              />
             ))}
           </div>
         </div>
@@ -123,7 +141,7 @@ function Atlas() {
                   aria-pressed={show}
                   onClick={() => setShow(!show)}
                 >
-                  房间图层
+                  {show ? <Eye size={16} /> : <EyeOff size={16} />} 房间图层
                 </button>
               ) : (
                 <small>{state}</small>
@@ -148,7 +166,7 @@ function Atlas() {
               ))}
             </div>
           </div>
-          <div className="board" data-focus={focus}>
+          <div className="board" data-focus={focus} data-loaded={!!d}>
             <span className="tick tl" />
             <span className="tick tr" />
             <span className="tick bl" />
@@ -167,6 +185,7 @@ function Atlas() {
             {d ? (
               <MapPanel
                 key={d.floorId}
+                level={label}
                 drawing={d}
                 focus={focus}
                 details={show ? details : undefined}
@@ -182,7 +201,9 @@ function Atlas() {
           <div className="caption" role="status">
             <Compass size={16} />
             {focus === "all"
-              ? "北朝上 · 点图放大，拖动查看"
+              ? d
+                ? "北朝上 · 点图放大，双指缩放，拖动平移"
+                : "北朝上 · 方向标尺"
               : names[focus] +
                 "侧 · " +
                 (d && continuous(d)
@@ -202,7 +223,7 @@ function Atlas() {
             {[
               ["楼层编号", sheets[index].floorId],
               ["参考图上方", names[sourceUp] + " " + sourceUp],
-              ["校正至北朝上", correction[sourceUp]],
+              ["原图转正方式", correction[sourceUp]],
               ["绘图画布", d ? d.width + " × " + d.height : "待核实"],
               ["图形版本", d?.revision ?? "未录入"],
             ].map(([key, value]) => (
@@ -216,23 +237,24 @@ function Atlas() {
             <h2>{label} 核对事项</h2>
             {d ? (
               <>
-                <p>
-                  {show && details
-                    ? "房号按图录入。楼梯、电梯按组示意，分区边界待核对。"
-                    : "北朝上 · 紫色为楼体简图。比例按照片估绘。"}
-                </p>
+                {note && <p>{note}</p>}
+                {show && details ? (
+                  <p>底色不代表公共开放。房号可放大查看，问号需核实。</p>
+                ) : (
+                  <p>紫色为楼体简图，比例按照片估绘。</p>
+                )}
                 {edge && (
                   <p>
                     <i className="swatch" />
-                    白底细框沿用原图的留白边界，用途待核实。
+                    虚线为原图留白边界。
                   </p>
                 )}
                 {link && (
                   <p>
                     <i className={"swatch " + link.kind} />
                     {link.kind === "terrace"
-                      ? "西南侧天台连接西翼与南翼。"
-                      : "西北侧通道连接西翼与北翼。"}
+                      ? "天台轮廓，通行情况待核实。"
+                      : "连接段示意，通行情况待核实。"}
                   </p>
                 )}
                 {continuous(d) && <p>主体连续，方向焦点只提示所在侧。</p>}
@@ -242,15 +264,20 @@ function Atlas() {
             )}
           </div>
           <div className="step">
-            <button disabled={index === 0} onClick={() => change(index - 1)}>
+            <button
+              aria-label="下一层"
+              disabled={index === 0}
+              onClick={() => change(index - 1)}
+            >
               <ChevronLeft size={16} />
-              下一层
+              {sheets[index - 1]?.label ?? "已到底层"}
             </button>
             <button
+              aria-label="上一层"
               disabled={index === sheets.length - 1}
               onClick={() => change(index + 1)}
             >
-              上一层
+              {sheets[index + 1]?.label ?? "已到顶层"}
               <ChevronRight size={16} />
             </button>
           </div>

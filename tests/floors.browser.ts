@@ -94,7 +94,7 @@ for (const width of [1366, 390, 320]) {
       await expect(page.locator("aside")).toContainText(
         f.label === "1F"
           ? "逆时针 90°"
-          : f.label === "6F"
+          : ["6F", "B2"].includes(f.label)
             ? "旋转 180°"
             : "无需旋转",
       );
@@ -235,9 +235,12 @@ for (const width of [1366, 390, 320]) {
         Math.min(metrics[2] / x, metrics[3] / y),
         5,
       );
-      expect(metrics[4] / x).toBeCloseTo(f.label === "6F" ? 0.9 : 0.1, 5);
+      expect(metrics[4] / x).toBeCloseTo(
+        ["6F", "B2"].includes(f.label) ? 0.9 : 0.1,
+        5,
+      );
       expect(metrics[5] / y).toBeCloseTo(
-        ["1F", "6F"].includes(f.label) ? 0.9 : 0.1,
+        ["1F", "6F", "B2"].includes(f.label) ? 0.9 : 0.1,
         5,
       );
       await activate("北向");
@@ -333,5 +336,184 @@ test("offline overlays match every local sheet, preserve labels and support zoom
     await page.mouse.up();
     expect(await pane.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
   }
+  await page.close();
+});
+
+// Synthetic fixture. Deliberately duplicate the printed label, never the polygon.
+test("local lookup distinguishes repeated numbers and clears selection on floor change", async ({
+  page,
+}) => {
+  const file = path + "/finder.html";
+  const fixture = readFileSync(path + "/fixture.html", "utf8");
+  const room = (x: number) => ({
+    kind: "room",
+    label: "N0000",
+    outline: [
+      [x, 0.14],
+      [x + 0.02, 0.14],
+      [x + 0.02, 0.16],
+      [x, 0.16],
+    ],
+  });
+  const details = {
+    floorId: floors[4].floorId,
+    revision: "test-1",
+    items: [room(0.15), room(0.27)],
+  };
+  const raw = fixture.replace(
+    /(<script type="application\/json" id="sheets">)(.*?)(<\/script>)/,
+    (_, start, json, end) => {
+      const payload = JSON.parse(json);
+      payload.sheets[4].details = details;
+      return start + JSON.stringify(payload) + end;
+    },
+  );
+  writeFileSync(file, raw);
+  await page.goto(url(file) + "#" + floors[4].floorId);
+  await page.getByRole("button", { name: "查房号" }).click();
+  const input = page.getByRole("searchbox");
+  await expect(input).toBeFocused();
+  await input.fill("none");
+  await expect(page.getByRole("dialog")).toContainText("无匹配");
+  await input.fill("n0000");
+  const matches = page.locator(".finder-list button");
+  await expect(matches).toHaveCount(2);
+  await matches.last().click();
+  await expect(page.locator("[data-selected]")).toHaveAttribute(
+    "data-selected",
+    "1",
+  );
+  await expect(page.locator("[data-selected]")).toBeInViewport();
+  await expect(page.locator(".readout")).toContainText("N0000");
+  await page.getByRole("button", { name: "适合窗口" }).click();
+  await expect(page.locator("[data-selected]")).toHaveCount(0);
+  await page.getByRole("button", { name: "查房号" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "上一层" }).click();
+  await expect(page.locator(".plan")).toHaveAttribute("data-zoom", "1");
+  await expect(page.getByRole("button", { name: "查房号" })).toHaveCount(0);
+});
+
+test("outline delivery has no embedded room or note payload and uses the same view boxes", async ({
+  page,
+}) => {
+  await page.goto(url("release/Campus-Outlines.html"));
+  const input = JSON.parse(
+    (await page.locator("#sheets").textContent())!,
+  ).sheets;
+  expect(input).toHaveLength(11);
+  for (const sheet of input) {
+    expect(Object.keys(sheet).sort()).toEqual([
+      "drawing",
+      "floorId",
+      "label",
+      "sourceUp",
+    ]);
+    await page.getByRole("button", { name: sheet.label, exact: true }).click();
+    if (sheet.drawing) {
+      const { width, height } = sheet.drawing;
+      await expect(page.locator("[data-plan]")).toHaveAttribute(
+        "viewBox",
+        "0 0 " + width + " " + height,
+      );
+    }
+    await expect(page.locator("[data-rooms],.layers")).toHaveCount(0);
+  }
+});
+
+for (const width of [1366, 320]) {
+  test(
+    "coordinates exclude letterbox, survive zoom and support keys at " + width,
+    async ({ browser }) => {
+      const page = await browser.newPage({
+        viewport: { width, height: width > 600 ? 800 : 680 },
+        offline: true,
+        isMobile: width < 600,
+        hasTouch: width < 600,
+      });
+      await page.goto(url(path + "/fixture.html") + "#nyush-3f");
+      const el = page.locator(".plan");
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      await button("读坐标").click();
+      const target = async () =>
+        page.locator("[data-plan]").evaluate((e) => {
+          const svg = e as SVGSVGElement;
+          const { width: w, height: h } = svg.viewBox.baseVal;
+          const p = new DOMPoint(0.42 * w, 0.47 * h).matrixTransform(
+            svg.getScreenCTM()!,
+          );
+          return { x: p.x, y: p.y };
+        });
+      for (const scale of [1, 1.5, 2, 3]) {
+        if (scale > 1) await button("放大").click();
+        await expect(el).toHaveAttribute("data-zoom", String(scale));
+        const { x, y } = await target();
+        if (width < 600) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        const read = await page.locator(".readout span").innerText();
+        const coords = read.match(/\d+\.\d+/g)?.map(Number) ?? [];
+        expect(coords[0]).toBeCloseTo(0.42, 2);
+        expect(coords[1]).toBeCloseTo(0.47, 2);
+      }
+      const before = await page.locator(".readout span").innerText();
+      await el.press("ArrowRight");
+      await expect(page.locator(".readout span")).not.toHaveText(before);
+      await el.press("0");
+      await expect(page.locator(".readout")).toHaveCount(0);
+      if (width > 600) {
+        await button("读坐标").click();
+        await el.click({ position: { x: 3, y: 180 } });
+        await expect(page.locator(".cross")).toHaveCount(0);
+      }
+      await page.close();
+    },
+  );
+}
+
+test("two-finger zoom and one-finger drag stay inside the local map", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    offline: true,
+  });
+  await page.goto(url(path + "/fixture.html") + "#nyush-3f");
+  const el = page.locator(".plan");
+  const b = (await el.boundingBox())!;
+  const x = Math.round(b.x + b.width / 2),
+    y = Math.round(b.y + b.height / 2);
+  const session = await page.context().newCDPSession(page);
+  const gesture = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    values: number[],
+  ) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: values.map((offset, id) => ({ x: x + offset, y, id })),
+    });
+  await gesture("touchStart", [-28, 28]);
+  await gesture("touchMove", [-48, 48]);
+  await gesture("touchMove", [-70, 70]);
+  await gesture("touchEnd", []);
+  await expect
+    .poll(async () => Number(await el.getAttribute("data-zoom")))
+    .toBeGreaterThan(2);
+  const left = await el.evaluate((e) => e.scrollLeft);
+  await gesture("touchStart", [55]);
+  await gesture("touchMove", [18]);
+  await gesture("touchMove", [-18]);
+  await gesture("touchEnd", []);
+  await expect
+    .poll(() => el.evaluate((e) => e.scrollLeft))
+    .toBeGreaterThan(left + 40);
+  expect(await page.evaluate(() => window.visualViewport!.scale)).toBeCloseTo(
+    1,
+  );
+  await page.getByRole("button", { name: "适合窗口" }).tap();
+  await expect(el).toHaveAttribute("data-zoom", "1");
   await page.close();
 });

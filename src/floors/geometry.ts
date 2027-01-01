@@ -56,7 +56,22 @@ export function prepare(floor: Floor, raw: unknown) {
   };
 }
 export type Drawing = ReturnType<typeof prepare>;
-export type Sheet = Floor & { drawing: Drawing | null; details?: Details };
+export type Sheet = Floor & {
+  drawing: Drawing | null;
+  details?: Details;
+  note?: string;
+};
+
+export function prepareNote(d: Drawing, raw: unknown) {
+  const note = z
+    .strictObject({
+      floorId: z.literal(d.floorId),
+      revision: z.literal(d.revision),
+      text: z.string().trim().min(1).max(160),
+    })
+    .parse(raw);
+  return note.text;
+}
 
 // A local, north-up overlay is valid only against its original floor revision.
 // Printed labels can repeat, so each polygon has its own identity.

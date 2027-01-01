@@ -17,7 +17,11 @@ export const labels = [
 export const floors = labels.map((label) => ({
   label,
   floorId: "nyush-" + label.toLowerCase(),
-  sourceUp: (label === "1F" ? "W" : label === "6F" ? "S" : "N") as Direction,
+  sourceUp: (label === "1F"
+    ? "W"
+    : label === "6F" || label === "B2"
+      ? "S"
+      : "N") as Direction,
 }));
 export type Floor = (typeof floors)[number];
 export type Point = [number, number];

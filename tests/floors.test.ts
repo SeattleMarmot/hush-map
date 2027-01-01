@@ -1,6 +1,6 @@
 import { paths } from "../src/floors/Plan";
 import { expect, test } from "vitest";
-import { prepare, prepareDetails } from "../src/floors/geometry";
+import { prepare, prepareDetails, prepareNote } from "../src/floors/geometry";
 import {
   floors,
   northUp,
@@ -33,7 +33,7 @@ const northEdge: Record<Direction, Point> = {
   S: [0.5, 1],
   E: [0, 0.5],
 };
-test("eleven independent floor IDs and two explicit orientation exceptions", () => {
+test("eleven independent floor IDs and three explicit orientation exceptions", () => {
   expect(floors.map((f) => f.label)).toEqual([
     "B2",
     "B1",
@@ -51,6 +51,7 @@ test("eleven independent floor IDs and two explicit orientation exceptions", () 
   expect(
     floors.filter((f) => f.sourceUp !== "N").map((f) => [f.label, f.sourceUp]),
   ).toEqual([
+    ["B2", "S"],
     ["1F", "W"],
     ["6F", "S"],
   ]);
@@ -183,4 +184,21 @@ test("room marks keep separate identities across repeated labels and require the
     { items: [{ ...common, at: [0, 2] }] },
   ])
     expect(() => prepareDetails(d, { ...overlay, ...bad })).toThrow();
+});
+
+test("private review notes are scoped to a single floor revision", () => {
+  const d = prepare(floors[2], shape);
+  const note = {
+    floorId: d.floorId,
+    revision: d.revision,
+    text: "Review the outline.",
+  };
+  expect(prepareNote(d, note)).toEqual(note.text);
+  for (const patch of [
+    { revision: "next" },
+    { floorId: "other" },
+    { text: "" },
+    { image: "other" },
+  ])
+    expect(() => prepareNote(d, { ...note, ...patch })).toThrow();
 });
