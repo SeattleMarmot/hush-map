@@ -1,7 +1,11 @@
 // The single-file build embeds the same validated manifest and SVGs.
 declare global {
   interface Window {
-    hushOffline?: { campus: unknown; images: Record<string, string> };
+    hushOffline?: {
+      localMap?: import("../collection/campus").CampusPack;
+      campus: unknown;
+      images: Record<string, string>;
+    };
     hushRoom?: string;
   }
 }

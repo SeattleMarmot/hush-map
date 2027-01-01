@@ -1,3 +1,4 @@
+import { campusCatalog, type CampusPack } from "./campus";
 import { z } from "zod";
 import { campusSchema, noise, crowds, blocks } from "../domain/validation";
 import { campusLevels, wingAt } from "../domain/layout";
@@ -51,16 +52,16 @@ const groups: Record<
   }[]
 > = groupData;
 
-export function libraryData(raw: unknown) {
+export function libraryData(raw: unknown, pack?: CampusPack) {
   const campus = campusSchema.parse(raw);
   campus.floors.sort((a, b) => b.sortOrder - a.sortOrder);
-  const levels = campusLevels(campus)
+  const demoLevels = campusLevels(campus)
     .filter(
       (l) => [5, 6].includes(l.order) && l.plans.every((f) => f.libraryZones),
     )
     .reverse();
-  if (levels.length !== 2) throw Error("Missing library level");
-  const spots = levels.flatMap((level) =>
+  if (demoLevels.length !== 2) throw Error("Missing library level");
+  const references = demoLevels.flatMap((level) =>
     level.plans.flatMap((floor) =>
       campus.places
         .filter((p) => p.floorId === floor.floorId)
@@ -76,55 +77,64 @@ export function libraryData(raw: unknown) {
         }),
     ),
   );
-  const areas = levels.flatMap((level) =>
-    level.plans.flatMap((floor) =>
-      groups[floor.floorId].map(({ zone: index, place, pending, ...edges }) => {
-        const bounds = floor.libraryZones![index];
-        const zone = { ...bounds, ...edges };
-        const { left, right, top, bottom, buildingId } = zone;
-        const known = spots.find(
-          (p) => p.floorId === floor.floorId && p.placeId === place,
-        );
-        if (
-          !bounds ||
-          (!known && !pending) ||
-          left < bounds.left ||
-          right > bounds.right ||
-          top < bounds.top ||
-          bottom > bounds.bottom
-        )
-          throw Error("Invalid study area");
-        const direction = campus.buildings.find(
-          (b) => b.buildingId === buildingId,
-        )!.direction;
-        const spot = known ?? {
-          placeId: "pending-" + pending,
-          floorId: floor.floorId,
-          floor: floor.label,
-          wing: buildingId,
-          direction,
-          label: "Suggested study area",
-          markerLabel: pending!.toUpperCase(),
-          xNorm: (left + right) / 2,
-          yNorm: (top + bottom) / 2,
-          mapRevision: floor.mapRevision,
-          status: "pending" as const,
-        };
-        if (
-          wingAt(floor, spot) !== buildingId ||
-          spot.xNorm < left ||
-          spot.xNorm > right ||
-          spot.yNorm < top ||
-          spot.yNorm > bottom ||
-          left >= right ||
-          top >= bottom
-        )
-          throw Error("Check demo study groups");
-        return { zone, spot };
-      }),
-    ),
-  );
+  const areas = pack
+    ? []
+    : demoLevels.flatMap((level) =>
+        level.plans.flatMap((floor) =>
+          groups[floor.floorId].map(
+            ({ zone: index, place, pending, ...edges }) => {
+              const bounds = floor.libraryZones![index];
+              const zone = { ...bounds, ...edges };
+              const { left, right, top, bottom, buildingId } = zone;
+              const known = references.find(
+                (p) => p.floorId === floor.floorId && p.placeId === place,
+              );
+              if (
+                !bounds ||
+                (!known && !pending) ||
+                left < bounds.left ||
+                right > bounds.right ||
+                top < bounds.top ||
+                bottom > bounds.bottom
+              )
+                throw Error("Invalid study area");
+              const direction = campus.buildings.find(
+                (b) => b.buildingId === buildingId,
+              )!.direction;
+              const spot = known ?? {
+                placeId: "pending-" + pending,
+                floorId: floor.floorId,
+                floor: floor.label,
+                wing: buildingId,
+                direction,
+                label: "Suggested study area",
+                markerLabel: pending!.toUpperCase(),
+                xNorm: (left + right) / 2,
+                yNorm: (top + bottom) / 2,
+                mapRevision: floor.mapRevision,
+                status: "pending" as const,
+              };
+              if (
+                wingAt(floor, spot) !== buildingId ||
+                spot.xNorm < left ||
+                spot.xNorm > right ||
+                spot.yNorm < top ||
+                spot.yNorm > bottom ||
+                left >= right ||
+                top >= bottom
+              )
+                throw Error("Check demo study groups");
+              return { zone, spot };
+            },
+          ),
+        ),
+      );
+  const all = pack ? campusCatalog(pack, references, campus) : undefined;
+  const levels = all?.levels ?? demoLevels;
+  const spots = all?.spots ?? references;
+  if (pack) campus.mapRevision = pack.revision;
   const catalog = [
+    ...(all?.pending ?? []),
     ...spots,
     ...areas.map((a) => a.spot).filter((p) => p.status === "pending"),
   ];
@@ -264,6 +274,7 @@ export function libraryData(raw: unknown) {
     save,
     placesCsv,
     observationsCsv,
+    stored,
   };
 }
 export function csv(headers: string[], rows: unknown[][]) {

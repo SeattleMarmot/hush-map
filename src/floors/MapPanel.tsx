@@ -1,3 +1,4 @@
+import { navigateMap, spaceFacilities } from "./navigation";
 import { memo, useRef, useState, useLayoutEffect, useCallback } from "react";
 import { Plus, Minus, Maximize2, Search, Crosshair, X } from "lucide-react";
 import type { Drawing, Details } from "./geometry";
@@ -12,6 +13,7 @@ const stepFrom = (k: number, sign: number) =>
   sign > 0
     ? (steps.find((n) => n > k + 0.001) ?? 12)
     : ([...steps].reverse().find((n) => n < k - 0.001) ?? 1);
+export type Camera = { point: Point; scale: number };
 type View = {
   left: number;
   top: number;
@@ -52,11 +54,21 @@ export function MapPanel({
   details,
   focus,
   level,
+  locate,
+  survey,
 }: {
   drawing: Drawing;
   details?: Details;
   focus: Focus;
   level: string;
+  locate?: { index: number };
+  survey?: {
+    content: React.ReactNode;
+    onTap: (p: Point, index?: number) => boolean;
+    focus?: Camera;
+    bookmark?: React.RefObject<Camera | undefined>;
+    compact?: boolean;
+  };
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ left: 0, top: 0, width: 1, height: 1, scale: 1 });
@@ -70,6 +82,9 @@ export function MapPanel({
   const [measuring, setMeasuring] = useState(false);
   const [mark, setMark] = useState<Point>();
   const { width, height } = drawing;
+  const compact = !!survey?.compact;
+  const camera = survey?.focus;
+  const bookmark = survey?.bookmark;
   const place = useCallback(
     (factor: number, center: Point, at?: Point) => {
       const el = pane.current!;
@@ -80,8 +95,9 @@ export function MapPanel({
       if (unit <= 0) return;
       const w = width * unit,
         h = height * unit;
-      const cw = Math.max(el.clientWidth, w),
-        ch = Math.max(el.clientHeight, h);
+      // In the form, allow an edge pin to sit at the centre of its preview.
+      const cw = compact ? w + el.clientWidth : Math.max(el.clientWidth, w),
+        ch = compact ? h + el.clientHeight : Math.max(el.clientHeight, h);
       const left = (cw - w) / 2,
         top = (ch - h) / 2;
       Object.assign(canvas.style, { width: cw + "px", height: ch + "px" });
@@ -92,12 +108,13 @@ export function MapPanel({
         top: top + "px",
       });
       const [x, y] = at ?? midpoint(el);
+      spaceFacilities(sheet, unit);
       view.current = { left, top, width: w, height: h, scale: k };
       el.scrollLeft = left + center[0] * w - x;
       el.scrollTop = top + center[1] * h - y;
       setScale(+k.toFixed(3));
     },
-    [width, height],
+    [width, height, compact],
   );
   const zoom = (k: number) => {
     const el = pane.current!;
@@ -140,97 +157,49 @@ export function MapPanel({
     const el = pane.current!;
     let w = el.clientWidth,
       h = el.clientHeight;
-    place(1, [0.5, 0.5]);
+    const initial = camera ?? bookmark?.current;
+    place(initial?.scale ?? 1, initial?.point ?? [0.5, 0.5]);
     const resize = new ResizeObserver(() => {
+      if (!el.clientWidth || !el.clientHeight) return;
       if (w === el.clientWidth && h === el.clientHeight) return;
       const a = point(el, view.current, [w / 2, h / 2]);
       w = el.clientWidth;
       h = el.clientHeight;
-      place(view.current.scale, a);
+      place(camera?.scale ?? view.current.scale, camera?.point ?? a);
     });
     resize.observe(el);
-    // Keep normal page scrolling at full extent. Wheel magnification starts
-    // only inside a focused map and never overrides browser keyboard zoom.
-    function wheel(e: WheelEvent) {
-      if (e.metaKey || e.ctrlKey || document.activeElement !== el || !e.deltaY)
-        return;
-      if (view.current.scale === 1 && e.deltaY > 0) return;
-      e.preventDefault();
-      const at = local(el, e.clientX, e.clientY);
-      const delta =
-        e.deltaY *
-        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1);
-      place(
-        view.current.scale *
-          Math.exp(-Math.max(-160, Math.min(160, delta)) * 0.0028),
-        point(el, view.current, at),
-        at,
-      );
-    }
-    let pinch: { distance: number; scale: number; anchor: Point } | undefined;
-    let touch: { x: number; y: number; l: number; t: number } | undefined;
-    function fingers(e: TouchEvent) {
-      const [a, b] = [e.touches[0], e.touches[1]];
-      return {
-        at: local(el, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2),
-        distance: Math.max(
-          1,
-          Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
-        ),
-      };
-    }
-    function start(e: TouchEvent) {
-      touch = undefined;
-      if (e.touches.length === 2) {
-        if (e.cancelable) e.preventDefault();
-        const { at, distance } = fingers(e);
-        pinch = {
-          distance,
-          scale: view.current.scale,
-          anchor: point(el, view.current, at),
-        };
-        suppress.current = true;
-      } else if (e.touches.length === 1 && !pinch) {
-        suppress.current = false;
-        const a = e.touches[0];
-        touch = {
-          x: a.clientX,
-          y: a.clientY,
-          l: el.scrollLeft,
-          t: el.scrollTop,
-        };
-      }
-    }
-    function move(e: TouchEvent) {
-      if (pinch && e.touches.length >= 2) {
-        if (e.cancelable) e.preventDefault();
-        const { distance, at } = fingers(e);
-        place((pinch.scale * distance) / pinch.distance, pinch.anchor, at);
-      } else if (touch && e.touches.length === 1 && view.current.scale > 1) {
-        if (e.cancelable) e.preventDefault();
-        const { clientX: x, clientY: y } = e.touches[0];
-        if (Math.hypot(x - touch.x, y - touch.y) > 5) suppress.current = true;
-        el.scrollTo(touch.l + touch.x - x, touch.t + touch.y - y);
-      }
-    }
-    function end(e: TouchEvent) {
-      if (e.touches.length < 2) pinch = undefined;
-      if (e.touches.length === 0) touch = undefined;
-    }
-    el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("touchstart", start, { passive: false });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end);
-    el.addEventListener("touchcancel", end);
+    const unbind = navigateMap(el, {
+      scale: () => view.current.scale,
+      point: (at) => point(el, view.current, at),
+      place,
+      suppress: (value) => {
+        suppress.current = value;
+      },
+    });
     return () => {
+      if (bookmark)
+        bookmark.current = {
+          scale: view.current.scale,
+          point: point(el, view.current, [w / 2, h / 2]),
+        };
       resize.disconnect();
-      el.removeEventListener("wheel", wheel);
-      el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", end);
-      el.removeEventListener("touchcancel", end);
+      unbind();
     };
-  }, [place]);
+  }, [place, camera, bookmark]);
+  useLayoutEffect(() => {
+    const sheet = pane.current?.firstElementChild?.firstElementChild;
+    if (details && sheet instanceof HTMLElement)
+      spaceFacilities(sheet, view.current.width / width);
+  }, [details, width]);
+  useLayoutEffect(() => {
+    if (locate && details?.items[locate.index]) {
+      setSelected(locate.index);
+      setMark(undefined);
+      setMeasuring(false);
+      place(8, anchor(details.items[locate.index]));
+      pane.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [locate, details, place]);
   const selectedLabel =
     selected !== undefined && details?.items[selected]?.label;
   const choose = (index: number) => {
@@ -252,15 +221,25 @@ export function MapPanel({
   return (
     <>
       <div
-        className="plan"
+        className={survey ? "surveyPane" : "plan"}
         ref={pane}
         tabIndex={0}
         role="region"
-        aria-label="楼层图，加减号缩放，方向键平移，0 复位"
+        aria-label={
+          survey
+            ? "Floor plan. Use plus or minus to zoom, arrow keys to pan."
+            : "楼层图，加减号缩放，方向键平移，0 复位"
+        }
         data-zoom={scale}
         data-overview={scale < 1.45}
         data-small={scale < 2.2}
         data-measure={measuring}
+        onClickCapture={(e) => {
+          if (suppress.current && e.detail > 0) {
+            e.stopPropagation();
+            suppress.current = false;
+          }
+        }}
         onKeyDown={(e) => {
           if (e.ctrlKey || e.metaKey || e.altKey) return;
           const el = e.currentTarget;
@@ -329,7 +308,8 @@ export function MapPanel({
         onPointerCancel={() => (drag.current = null)}
         onLostPointerCapture={() => (drag.current = null)}
         onClick={(e) => {
-          if (suppress.current) return;
+          if (suppress.current || (e.target as Element).closest("button"))
+            return;
           const el = e.currentTarget;
           const p = point(el, view.current, local(el, e.clientX, e.clientY));
           if (measuring) {
@@ -340,6 +320,10 @@ export function MapPanel({
             .closest("[data-item]")
             ?.getAttribute("data-item");
           const i = id != null ? Number(id) : undefined;
+          if (survey) {
+            if (!survey.onTap(p, i) && scale === 1) place(3, p);
+            return;
+          }
           setSelected(
             i !== undefined && details?.items[i]?.label ? i : undefined,
           );
@@ -347,14 +331,16 @@ export function MapPanel({
             place(3, p.map((n) => Math.min(1, Math.max(0, n))) as Point);
         }}
       >
-        <div className="canvas">
-          <div className="sheet">
+        <div className={survey ? "surveyCanvas" : "canvas"}>
+          <div className={survey ? "surveySheet" : "sheet"}>
             <MapDrawing
               drawing={drawing}
               focus={focus}
               details={details}
               selected={details ? selected : undefined}
+              survey={!!survey}
             />
+            {survey?.content}
             {measuring && mark && (
               <div
                 className="cross"
@@ -367,64 +353,77 @@ export function MapPanel({
           </div>
         </div>
       </div>
-      <div className="mapActions">
-        {details?.items.some((i) => i.label) && (
-          <button
-            onClick={() => setFinding(true)}
-            aria-label="查房号"
-            title="查找本层房号"
-          >
-            <Search size={16} />
-            <span>查房号</span>
-          </button>
-        )}
-        <button
-          aria-label="读坐标"
-          aria-pressed={measuring}
-          title="读取净图幅坐标"
-          onClick={() => {
-            setMeasuring(!measuring);
-            setMark(undefined);
-            setSelected(undefined);
-            pane.current?.focus({ preventScroll: true });
-          }}
-        >
-          <Crosshair size={16} />
-          <span>读坐标</span>
-        </button>
-        <div className="zoom">
-          <button
-            aria-label="缩小"
-            disabled={scale <= 1}
-            onClick={() => zoom(stepFrom(scale, -1))}
-          >
-            <Minus size={17} />
-          </button>
-          <button
-            aria-label="适合窗口"
-            title="适合窗口，清除选择"
-            onClick={reset}
-          >
-            <Maximize2 size={14} />
-            {+scale.toFixed(2)}×
-          </button>
-          <button
-            aria-label="放大"
-            disabled={scale >= 12}
-            onClick={() => zoom(stepFrom(scale, 1))}
-          >
-            <Plus size={17} />
-          </button>
+      {!survey?.compact && (
+        <div className="mapActions">
+          {!survey && details?.items.some((i) => i.label) && (
+            <button
+              onClick={() => setFinding(true)}
+              aria-label="查房号"
+              title="查找本层房号"
+            >
+              <Search size={16} />
+              <span>查房号</span>
+            </button>
+          )}
+          {!survey && (
+            <button
+              aria-label="读坐标"
+              aria-pressed={measuring}
+              title="读取净图幅坐标"
+              onClick={() => {
+                setMeasuring(!measuring);
+                setMark(undefined);
+                setSelected(undefined);
+                pane.current?.focus({ preventScroll: true });
+              }}
+            >
+              <Crosshair size={16} />
+              <span>读坐标</span>
+            </button>
+          )}
+          <div className="zoom">
+            <button
+              aria-label={survey ? "Zoom out" : "缩小"}
+              disabled={scale <= 1}
+              onClick={() => zoom(stepFrom(scale, -1))}
+            >
+              <Minus size={17} />
+            </button>
+            <button
+              aria-label={survey ? "Fit map" : "适合窗口"}
+              title={survey ? "Fit map" : "适合窗口，清除选择"}
+              onClick={reset}
+            >
+              <Maximize2 size={14} />
+              {+scale.toFixed(2)}×
+            </button>
+            <button
+              aria-label={survey ? "Zoom in" : "放大"}
+              disabled={scale >= 12}
+              onClick={() => zoom(stepFrom(scale, 1))}
+            >
+              <Plus size={17} />
+            </button>
+          </div>
         </div>
-      </div>
-      {(measuring || selectedLabel) && (
+      )}
+      {!survey && (measuring || selectedLabel) && (
         <div className="readout">
           <span aria-live="polite">
             {measuring
               ? mark
                 ? "x " + mark[0].toFixed(4) + "   y " + mark[1].toFixed(4)
                 : "点图读坐标，方向键微调"
-              : level + "  /  " + selectedLabel}
+              : level +
+                "  /  " +
+                selectedLabel +
+                (selectedLabel &&
+                details?.use?.candidates?.includes(selectedLabel)
+                  ? " · 疑似会议室"
+                  : selectedLabel &&
+                      details?.use?.restricted?.includes(selectedLabel)
+                    ? " · 受限"
+                    : "")}
           </span>
           <button
             aria-label="清除选择"

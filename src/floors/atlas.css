@@ -542,7 +542,7 @@ footer {
 }
 .plan[data-zoom="1"] {
   cursor: zoom-in;
-  touch-action: pan-y;
+  touch-action: none;
   overscroll-behavior: auto;
 }
 .plan svg {
@@ -699,8 +699,7 @@ footer {
 .readout button {
   padding: 0;
 }
-.plan[data-overview="true"] [data-room],
-.plan[data-overview="true"] [data-symbol] {
+.plan[data-overview="true"] [data-room]:not([data-candidate]) {
   opacity: 0;
 }
 .plan[data-zoom="1"] [data-space] {
@@ -827,8 +826,7 @@ body:has(dialog[open]) {
   .plan[data-zoom="1"] [data-space] {
     stroke-width: 0.55;
   }
-  .plan[data-small="true"] [data-room],
-  .plan[data-small="true"] [data-symbol] {
+  .plan[data-small="true"] [data-room]:not([data-candidate]) {
     opacity: 0;
   }
   .cardinal {
@@ -1045,4 +1043,64 @@ body:has(dialog[open]) {
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
+}
+.board[data-gesture-surface] {
+  touch-action: none;
+}
+.plan [data-symbol] .facilityBadge {
+  transform: scale(var(--facility-scale, 1));
+}
+.plan[data-small="true"] [data-uncertain],
+.plan[data-small="true"] text[data-candidate] {
+  opacity: 0;
+}
+.plan [data-space][data-candidate] {
+  stroke-width: 1.45;
+}
+.plan [data-space][data-muted] {
+  stroke-width: 0.7;
+}
+.candKey,
+.restKey {
+  display: inline-block;
+  border-radius: 4px;
+  width: 22px;
+  height: 17px;
+  background: #ffe0a3;
+  border: 1.5px dashed #995c0e;
+}
+.restKey {
+  background: #d7dbe3;
+  border-color: #7e8595;
+  border-style: solid;
+}
+.meetingList {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-bottom: 18px;
+}
+.meetingList h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.meetingList p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+.meetingList div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.meetingList button {
+  font-size: 14px;
+  min-height: 42px;
+  border-radius: 9px;
+  border: 1px dashed #cb9344;
+  background: #fff6e6;
+  color: #754405;
+}
+.meetingList button:hover {
+  background: #ffe0a3;
 }

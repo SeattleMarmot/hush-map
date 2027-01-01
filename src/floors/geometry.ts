@@ -102,10 +102,67 @@ const details = z.strictObject({
     .min(1)
     .max(1000),
 });
-export type Details = z.infer<typeof details>;
-export function prepareDetails(d: Drawing, raw: unknown) {
+export type Details = z.infer<typeof details> & { use?: FloorUse };
+export function prepareDetails(d: Drawing, raw: unknown): Details {
   const data = details.parse(raw);
   if (data.floorId !== d.floorId || data.revision !== d.revision)
     throw Error("Room overlay does not match floor and revision");
   return data;
+}
+
+// Private, revision-bound review metadata. Never change the original room files.
+const roomNumber = z.string().regex(/^[NEWS][A-Z0-9._-]{2,10}$/);
+const useSchema = z.strictObject({
+  reviewOnly: z.boolean().optional(),
+  candidates: z.array(roomNumber).optional(),
+  restricted: z.array(roomNumber).optional(),
+  westEnd: dimension.optional(),
+  anchors: z
+    .record(
+      z.string().regex(/^[a-z0-9-]+$/),
+      z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+    )
+    .optional(),
+});
+export const accessSchema = z.strictObject({
+  revision: z.string(),
+  mapRevision: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  floors: z.record(z.string(), useSchema),
+});
+export type FloorUse = z.infer<typeof useSchema>;
+export function reviewDetails(
+  d: Drawing,
+  data: Details,
+  use: FloorUse,
+  revision: string,
+): Details {
+  if (d.revision !== revision)
+    throw Error("Check floor-use revision before applying local review notes");
+  const names = [...(use.candidates ?? []), ...(use.restricted ?? [])];
+  if (
+    new Set(names).size !== names.length ||
+    names.some(
+      (label) => data.items.filter((item) => item.label === label).length !== 1,
+    )
+  )
+    throw Error(
+      "Missing, repeated, or ambiguous review number on " + d.floorId,
+    );
+  if (
+    Object.values(use.anchors ?? {}).some(
+      ([x, y]) => x > d.width || y > d.height,
+    )
+  )
+    throw Error("Pilot anchor outside drawing");
+  return {
+    ...data,
+    use,
+    items: data.items.map((item) => {
+      if (!use.reviewOnly || !item.label || names.includes(item.label))
+        return item;
+      const copy = { ...item };
+      delete copy.label;
+      return copy;
+    }),
+  };
 }

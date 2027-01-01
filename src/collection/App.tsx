@@ -1,3 +1,4 @@
+import { CampusMap, AreaList, FloorMenu, FloorTabs } from "./CampusSurvey";
 import { FeedbackButton } from "./FeedbackButton";
 import { remaining } from "./followup";
 import { createRoot } from "react-dom/client";
@@ -23,7 +24,8 @@ import "./library.css";
 
 import { offlineAdapter, serviceAdapter, RejectedEntry } from "./adapter";
 const central = import.meta.env.CENTRAL;
-const library = libraryData(window.hushOffline?.campus);
+const full = central ? undefined : window.hushOffline?.localMap;
+const library = libraryData(window.hushOffline?.campus, full);
 const adapter = central ? serviceAdapter() : offlineAdapter(library);
 type Spot = (typeof library.catalog)[number];
 const times: Record<Slot, string> = {
@@ -146,11 +148,14 @@ function CheckIn({
         </button>
         <h2>{place.label}</h2>
         <p className="where">
-          {place.floor} · {place.direction} · {place.markerLabel}
+          {place.floor} · {place.direction ? place.direction + " · " : ""}
+          {place.markerLabel}
         </p>
         {place.status === "pending" && (
           <p className="tip">
-            Demo pin · Grouped with nearby tables, pending review.
+            {full
+              ? "Approximate area · Pending review."
+              : "Demo pin · Grouped with nearby tables, pending review."}
           </p>
         )}
         <Options
@@ -261,7 +266,20 @@ function App() {
     adapter.exportCsv && location.hash === "#export" ? "done" : "campus",
   );
   const panel = useRef<HTMLDivElement>(null);
+  const [locate, setLocate] = useState<{ index: number }>();
+  const [adding, add] = useState(false);
+  const sheet = full?.sheets.find((s) => s.floorId === level.plans[0].floorId);
+  const [prior, remember] = useState(() => {
+    try {
+      return new Set(full ? library.stored().map((row) => row.placeId) : []);
+    } catch {
+      return new Set<string>();
+    }
+  });
+
   function openFloor(next: typeof level) {
+    setLocate(undefined);
+    add(false);
     setLevel(next);
     focusWing(undefined);
     hover(undefined);
@@ -277,11 +295,20 @@ function App() {
     panel.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [view]);
-  const available = spots.filter((p) =>
-    level.plans.some((f) => f.floorId === p.floorId),
-  );
+  const available = (
+    full
+      ? catalog.filter(
+          (s) =>
+            s.status !== "pending" ||
+            prior.has(s.placeId) ||
+            saved.has(s.placeId),
+        )
+      : spots
+  ).filter((p) => level.plans.some((f) => f.floorId === p.floorId));
   const options = place ? remaining(spots, saved, place) : [];
   function suggest(next: Spot) {
+    setLocate(undefined);
+    add(false);
     setLevel(
       levels.find((l) => l.plans.some((f) => f.floorId === next.floorId))!,
     );
@@ -296,6 +323,8 @@ function App() {
         p.placeId === id && level.plans.some((f) => f.floorId === p.floorId),
     );
     if (!spot) return;
+    setLocate(undefined);
+    add(false);
 
     select(spot);
 
@@ -308,7 +337,7 @@ function App() {
   }
   return (
     <div
-      className={"libraryApp step-" + view}
+      className={"libraryApp step-" + view + (full ? " integrated" : "")}
       onKeyDown={(e) => {
         if (e.key === "Escape" && view === "form") back();
         else if (e.key === "Escape" && view === "pick") overview();
@@ -335,6 +364,9 @@ function App() {
           </p>
         </details>
       )}
+      {full && view === "pick" && (
+        <FloorTabs levels={levels} open={openFloor} current={level} />
+      )}
       <div className="workspace">
         {view === "campus" && (
           <section className="atlas overview" aria-label="Campus overview">
@@ -356,10 +388,12 @@ function App() {
             <p>Campus schematic · Locations pending verification</p>
           </section>
         )}
-        {(view === "pick" || view === "form" || view === "thanks") && (
+        {(view === "pick" ||
+          view === "form" ||
+          (!full && view === "thanks")) && (
           <section
             className="atlas detail"
-            aria-label="Library floor plan"
+            aria-label={full ? "Campus floor plan" : "Library floor plan"}
             hidden={view === "thanks"}
             inert={view !== "pick"}
           >
@@ -369,36 +403,68 @@ function App() {
                 Campus overview
               </button>
             )}
-            <div className="floorLine">
-              <h1>Library · {level.label}</h1>
-              {view === "pick" && (
-                <div>
-                  {levels.map((l) => (
-                    <button
-                      key={l.order}
-                      aria-pressed={level === l}
-                      onClick={() => openFloor(l)}
-                    >
-                      {l.label}
-                    </button>
-                  ))}
+            {sheet ? (
+              <CampusMap
+                key={sheet.floorId}
+                sheet={sheet}
+                spots={available}
+                selected={place}
+                pick={pick}
+                locate={locate}
+                adding={adding}
+                add={add}
+                lookup={(id) => catalog.find((p) => p.placeId === id)}
+              />
+            ) : (
+              <>
+                <div className="floorLine">
+                  <h1>Library · {level.label}</h1>
+                  {view === "pick" && (
+                    <div>
+                      {levels.map((l) => (
+                        <button
+                          key={l.order}
+                          aria-pressed={level === l}
+                          onClick={() => openFloor(l)}
+                        >
+                          {l.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <DetailMap
-              key={level.order}
-              floor={level.plans[0]}
-              spots={available}
-              areas={areas.filter(
-                (a) => a.spot.floorId === level.plans[0].floorId,
-              )}
-              selected={place}
-              pick={pick}
-            />
+                <DetailMap
+                  key={level.order}
+                  floor={level.plans[0]}
+                  spots={available}
+                  areas={areas.filter(
+                    (a) => a.spot.floorId === level.plans[0].floorId,
+                  )}
+                  selected={place}
+                  pick={pick}
+                />
+              </>
+            )}
           </section>
         )}
         <div className="entry" ref={panel} tabIndex={-1}>
-          {view === "campus" ? (
+          {full && view === "campus" ? (
+            <FloorMenu levels={levels} open={openFloor} hover={hover} />
+          ) : sheet && view === "pick" ? (
+            <AreaList
+              sheet={sheet}
+              spots={available}
+              choose={pick}
+              adding={adding}
+              add={() => {
+                add(true);
+                document
+                  .querySelector(".surveyBoard")
+                  ?.scrollIntoView({ block: "nearest" });
+              }}
+              locate={(index) => setLocate({ index })}
+            />
+          ) : view === "campus" ? (
             <>
               <h2>Choose a floor</h2>
               <p>Library pilot · 5F and 6F only</p>
@@ -476,6 +542,8 @@ function App() {
               place={place}
               back={back}
               complete={(id) => {
+                if (full && place.status === "pending")
+                  remember((previous) => new Set(previous).add(place.placeId));
                 setSaved((prev) => new Set(prev).add(place.placeId));
                 expand(false);
                 setReceipt(id);

@@ -44,12 +44,14 @@ export function Plan({
   standalone = false,
   details,
   selected,
+  survey,
 }: {
   drawing: Drawing;
   focus?: Focus;
   standalone?: boolean;
   details?: Details;
   selected?: number;
+  survey?: boolean;
 }) {
   const { parts, perimeter } = paths(d);
   const bodies = parts.filter((p) => p.kind === "body");
@@ -58,9 +60,11 @@ export function Plan({
   const tone = (p: Piece) =>
     focus === "all" ? "normal" : focus === p.direction ? "focus" : "dim";
   // Printed SVGs scale in drawing units. On screen keep wall weights independent of zoom.
+  const library =
+    survey && details?.use?.anchors && !bodies.some((p) => p.direction === "E");
   const frame = {
-    stroke: ink,
-    strokeWidth: standalone ? 3.4 : 1.75,
+    stroke: survey ? "#72809f" : ink,
+    strokeWidth: standalone ? 3.4 : library ? 2.5 : 1.75,
     vectorEffect: standalone ? undefined : "non-scaling-stroke",
     "data-frame": "",
   };
@@ -74,7 +78,9 @@ export function Plan({
       viewBox={`0 0 ${d.width} ${d.height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label="北朝上简化轮廓，待核对"
+      aria-label={
+        survey ? "North up · schematic floor plan" : "北朝上简化轮廓，待核对"
+      }
       fillRule="evenodd"
       strokeLinejoin="round"
       strokeLinecap="round"
@@ -104,11 +110,13 @@ export function Plan({
               data-tone={tone(p)}
               d={p.shape}
               fill={
-                p.kind === "outline"
-                  ? "#ffffff"
-                  : p.kind === "terrace"
-                    ? "#cce6e1"
-                    : "#e5e5ee"
+                details?.use?.reviewOnly
+                  ? "#e2e6ed"
+                  : p.kind === "outline"
+                    ? "#ffffff"
+                    : p.kind === "terrace"
+                      ? "#cce6e1"
+                      : "#e5e5ee"
               }
               {...frame}
               stroke={p.kind === "outline" ? "#79798e" : ink}
@@ -129,7 +137,11 @@ export function Plan({
         d={body}
         fill={
           details
-            ? openAreaFill
+            ? details.use?.reviewOnly
+              ? "#eef0f4"
+              : survey
+                ? "#ffffff"
+                : openAreaFill
             : gradient
               ? "url(#side)"
               : active
@@ -137,8 +149,69 @@ export function Plan({
                 : "#dcd6fa"
         }
       />
+      {library && (
+        <g pointerEvents="none">
+          <defs>
+            <pattern
+              id="north-texture"
+              patternUnits="userSpaceOnUse"
+              width="34"
+              height="26"
+            >
+              <rect
+                width="34"
+                height="26"
+                fill={details?.use?.westEnd ? "#e2eefb" : "#ebe7fb"}
+              />
+              <path d="M7 11h20" stroke="#ffffff" strokeWidth="7" />
+              <path
+                d="M14 18h6"
+                stroke={details?.use?.westEnd ? "#bdd2e9" : "#cec6ee"}
+                strokeWidth="3"
+              />
+            </pattern>
+          </defs>
+          {bodies.map((p) => (
+            <path
+              key={p.id}
+              d={p.shape}
+              fill={p.direction === "N" ? "url(#north-texture)" : "#ffeddc"}
+            />
+          ))}
+          <g
+            fontFamily="Arial,sans-serif"
+            fontSize={24}
+            fontWeight={700}
+            fill="#6a6089"
+            letterSpacing={3}
+          >
+            {details?.use?.westEnd ? (
+              <>
+                <text x="29%" y="57%">
+                  NORTH
+                </text>
+                <text
+                  transform={`translate(${d.width * 0.28} ${d.height * 0.77}) rotate(-90)`}
+                >
+                  WEST
+                </text>
+              </>
+            ) : (
+              <text x="50%" y="97%" textAnchor="middle">
+                NORTH
+              </text>
+            )}
+          </g>
+        </g>
+      )}
       {details && (
-        <Rooms drawing={d} data={details} body={body} standalone={standalone} />
+        <Rooms
+          drawing={d}
+          data={details}
+          body={body}
+          standalone={standalone}
+          survey={survey}
+        />
       )}
       {details && gradient && (
         <path

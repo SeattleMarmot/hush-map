@@ -55,6 +55,7 @@ function Atlas() {
     return start < 0 ? 2 : start;
   });
   const [focus, setFocus] = useState<Focus>("all");
+  const [locate, setLocate] = useState<{ index: number }>();
   const [show, setShow] = useState(true);
   const { drawing: d, label, sourceUp, details, note } = sheets[index];
   const edge = d?.pieces.some((p) => p.kind === "outline");
@@ -63,6 +64,7 @@ function Atlas() {
   const state = d ? "草图待核对" : "待接入底图";
   const change = (next: number) => {
     if (!sheets[next]) return;
+    setLocate(undefined);
     setIndex(next);
     // A fragment only contains the stable floor ID. No data goes to storage.
     try {
@@ -166,7 +168,12 @@ function Atlas() {
               ))}
             </div>
           </div>
-          <div className="board" data-focus={focus} data-loaded={!!d}>
+          <div
+            className="board"
+            data-gesture-surface=""
+            data-focus={focus}
+            data-loaded={!!d}
+          >
             <span className="tick tl" />
             <span className="tick tr" />
             <span className="tick bl" />
@@ -186,6 +193,7 @@ function Atlas() {
               <MapPanel
                 key={d.floorId}
                 level={label}
+                locate={locate}
                 drawing={d}
                 focus={focus}
                 details={show ? details : undefined}
@@ -202,7 +210,7 @@ function Atlas() {
             <Compass size={16} />
             {focus === "all"
               ? d
-                ? "北朝上 · 点图放大，双指缩放，拖动平移"
+                ? "北朝上 · 双指捏合或滚轮缩放，拖动平移"
                 : "北朝上 · 方向标尺"
               : names[focus] +
                 "侧 · " +
@@ -215,6 +223,22 @@ function Atlas() {
         </section>
         <aside>
           {details && show && <Legend data={details} />}
+          {details?.use?.candidates && show && (
+            <div className="meetingList">
+              <h2>疑似会议室 · {details.use.candidates.length} 间</h2>
+              <p>点房号定位。用途和开放情况待现场确认，暂不开放填报。</p>
+              <div>
+                {details.use.candidates.map((label) => {
+                  const i = details.items.findIndex((x) => x.label === label);
+                  return (
+                    <button key={label} onClick={() => setLocate({ index: i })}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="infoTitle">
             <Scan size={18} />
             底图信息
@@ -239,7 +263,13 @@ function Atlas() {
               <>
                 {note && <p>{note}</p>}
                 {show && details ? (
-                  <p>底色不代表公共开放。房号可放大查看，问号需核实。</p>
+                  <p>
+                    {details.use?.reviewOnly
+                      ? "灰色区域暂不开放填报，虚线标出待核对的房间。"
+                      : "底色不代表公共开放。房号可放大查看，问号需核实。"}
+                    {!details.items.some((i) => i.kind === "wc") &&
+                      "本层卫生间位置尚待核实。"}
+                  </p>
                 ) : (
                   <p>紫色为楼体简图，比例按照片估绘。</p>
                 )}
@@ -251,7 +281,12 @@ function Atlas() {
                 )}
                 {link && (
                   <p>
-                    <i className={"swatch " + link.kind} />
+                    <i
+                      className={
+                        "swatch " +
+                        (details?.use?.reviewOnly && show ? "link" : link.kind)
+                      }
+                    />
                     {link.kind === "terrace"
                       ? "天台轮廓，通行情况待核实。"
                       : "连接段示意，通行情况待核实。"}

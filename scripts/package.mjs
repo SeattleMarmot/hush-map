@@ -13,7 +13,10 @@ const read = (name) => readFileSync(name, "utf8");
 const url = (name, mime) =>
   "data:" + mime + ";base64," + readFileSync(name).toString("base64");
 const central = process.argv.includes("--collection");
-const library = central || process.argv.includes("--library");
+const integrated = process.argv.includes("--campus");
+if (integrated && central)
+  throw Error("Campus geometry stays in the offline build");
+const library = integrated || central || process.argv.includes("--library");
 const dist = central
   ? ".local/central-build"
   : library
@@ -42,7 +45,20 @@ const floors = library
 for (const file of ["/mark.svg", ...floors.map((f) => f.mapAssetPath)]) {
   images[file] = url(dist + file, "image/svg+xml");
 }
-const data = JSON.stringify({ campus, images }).replaceAll("<", "\\u003c");
+const localMap = integrated
+  ? JSON.parse(read(".local/campus-sheets.json"))
+  : undefined;
+if (
+  integrated &&
+  (!localMap.revision ||
+    localMap.sheets.length !== 11 ||
+    localMap.sheets.some((x) => !x.drawing || !x.details))
+)
+  throw Error("Local geometry, room details and review overlay required");
+const data = JSON.stringify({ campus, images, localMap }).replaceAll(
+  "<",
+  "\\u003c",
+);
 const css = read(asset(".css")).replace(
   /url\((["']?)\/assets\/([^"')]+\.woff2)\1\)/g,
   (_, quote, file) =>
@@ -106,6 +122,13 @@ if (central) {
     target: "node22",
     outfile: ".local/collector.mjs",
   });
+} else if (integrated) {
+  writeFileSync(
+    "release/Campus-Checkin.html",
+    html.replace("Campus check-in · Offline demo", "Hush · Campus check-in"),
+    { mode: 0o600 },
+  );
+  console.log("Built private release/Campus-Checkin.html");
 } else if (library) {
   writeFileSync("release/Library-5F-6F.html", html);
   console.log("Built release/Library-5F-6F.html");

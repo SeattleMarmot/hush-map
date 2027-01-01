@@ -1,0 +1,513 @@
+.integrated .floorSub,
+.integrated .openingNote,
+.integrated .closedArea,
+.integrated.step-pick .hint,
+.campusTools,
+.levelTabs,
+.facilityKey,
+.integrated .mapActions,
+.integrated .zoom,
+.integrated .confirmArea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.integrated .floorSub {
+  font-size: 15px;
+  color: #383252;
+  margin: 16px 0 10px;
+}
+.integrated .floorSub svg {
+  color: #6443dc;
+}
+.floorGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.floorGrid button,
+.levelTabs button,
+.campusTools button,
+.integrated .zoom button {
+  border-radius: 11px;
+  min-height: 44px;
+}
+.floorGrid button {
+  border: 1px solid #dedfee;
+  background: #fff;
+  font-size: 15px;
+}
+.floorGrid button[data-view="true"] {
+  color: #55566b;
+  background: #f6f7fa;
+}
+.floorGrid button:not(.possible button):hover,
+.levelTabs button:hover,
+.campusTools button:hover,
+.integrated .zoom button:hover {
+  color: #5838c7;
+  background: #f0edff;
+}
+.floorGrid.possible button {
+  background: #fff6e3;
+  border: 1px dashed #bd822e;
+  color: #714810;
+}
+.floorGrid.possible button:hover {
+  background: #ffe6ac;
+}
+.integrated .openingNote,
+.integrated .entry .hint {
+  font-size: 13px;
+  margin-top: 15px;
+}
+.integrated .closedArea {
+  margin: 14px 0;
+  color: #54596c;
+  background: #f0f1f5;
+  border-radius: 11px;
+  padding: 12px;
+  font-size: 14px;
+}
+.integrated .closedArea svg,
+.integrated .hint svg,
+.integrated .openingNote svg,
+.floorGrid button[data-view="true"] svg {
+  color: #6d6f85;
+}
+.integrated .proposalText {
+  margin: 24px 0 0;
+}
+.integrated .proposalText .action {
+  margin-top: 15px;
+  padding: 10px 14px;
+}
+.integrated .entry .action svg {
+  color: white;
+}
+.integrated.step-pick .spots button {
+  min-height: 60px;
+}
+.integrated.step-pick .spots {
+  margin: 15px 0;
+}
+.integrated.step-pick .atlas.detail {
+  padding: 18px;
+}
+.integrated .levelTabs {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  padding: 5px;
+  margin-bottom: 16px;
+}
+.levelTabs button[aria-pressed="true"],
+.campusTools button[aria-pressed="true"] {
+  background: var(--violet);
+  color: white;
+}
+.campusTools {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.campusTools h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+}
+.campusTools h1 span {
+  font-size: 16px;
+  font-weight: 600;
+  color: #696881;
+  letter-spacing: 0;
+}
+.campusTools button {
+  border: 1px solid #e1e0ed;
+  padding: 0 12px;
+  gap: 6px;
+  font-size: 14px;
+  color: #5842a5;
+}
+.campusTools .pinAction {
+  background: #eee9ff;
+  color: #5130ba;
+  border-color: transparent;
+}
+.campusTools .pinAction[aria-pressed="true"] {
+  background: var(--violet);
+  color: white;
+}
+.surveyBoard {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  isolation: isolate;
+  border-radius: 15px;
+  touch-action: none;
+  height: clamp(390px, 57vh, 690px);
+  background:
+    radial-gradient(#dadaed 0.8px, transparent 0.8px) 0 0/18px 18px,
+    #f5f6fc;
+  margin-bottom: 60px;
+}
+.campusViewport[data-crop="true"] .surveyBoard {
+  height: auto;
+  aspect-ratio: 1.5;
+  min-height: 295px;
+}
+.campusViewport[data-crop="true"][data-wing-view="N"] .surveyBoard {
+  aspect-ratio: 2.1;
+  min-height: 230px;
+}
+.surveyBoard .northHint {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  color: #55507b;
+  font-size: 12px;
+  pointer-events: none;
+  background: #ffffffea;
+  border-radius: 10px;
+  padding: 3px 6px;
+}
+.surveyPane {
+  position: absolute;
+  inset: 9px;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  border-radius: 8px;
+}
+.surveyPane:focus-visible {
+  outline: 3px solid #957fe1;
+}
+.surveyPane:active {
+  cursor: grabbing;
+}
+.campusViewport[data-adding="true"] .surveyPane {
+  cursor: crosshair;
+}
+.surveyCanvas {
+  position: relative;
+  overflow: clip;
+}
+.surveySheet {
+  position: absolute;
+}
+.surveySheet > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.surveySheet [data-symbol] .facilityBadge {
+  transform: scale(var(--facility-scale, 1));
+}
+.surveyPane[data-small="true"] [data-room],
+.surveyPane[data-small="true"] [data-uncertain] {
+  opacity: 0;
+}
+.surveyPane [data-space][data-candidate] {
+  stroke-width: 1.4;
+}
+.surveyPane [data-space][data-muted] {
+  stroke-width: 0.7;
+}
+.surveyPane [data-space][data-restricted] {
+  fill: #d7dbe3;
+  stroke: #666d85;
+  stroke-dasharray: 4 3;
+}
+.integrated .mapActions {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+}
+.integrated .zoom {
+  border: 1px solid #e0dfeb;
+  border-radius: 12px;
+  background: white;
+  gap: 1px;
+}
+.integrated .zoom button {
+  min-width: 44px;
+  font-size: 13px;
+  color: #4d3b94;
+  gap: 5px;
+}
+.integrated .zoom button:nth-child(2) {
+  min-width: 70px;
+  font-variant-numeric: tabular-nums;
+}
+.facilityKey {
+  margin-top: -49px;
+  min-height: 44px;
+  margin-right: 170px;
+  flex-wrap: wrap;
+  color: #555978;
+  font-size: 13px;
+  gap: 6px 12px;
+}
+.facilityKey span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.integrated .surveyPin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 35px;
+  height: 35px;
+  min-width: 0;
+  z-index: 1;
+  border: 2.5px solid white;
+  border-radius: 50%;
+  color: white;
+  background: #6443dc;
+  box-shadow: 0 2px 7px #27215247;
+}
+.integrated .surveyPin:before {
+  position: absolute;
+  inset: -5px;
+  content: "";
+}
+.surveyPin span {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  color: #3e327c;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 750;
+  border-radius: 6px;
+  padding: 2px 5px;
+  box-shadow: 0 1px 4px #37376526;
+}
+.integrated .surveyPin:hover,
+.integrated .surveyPin.currentPin {
+  box-shadow:
+    0 0 0 6px #6744e02e,
+    0 3px 9px #493a8236;
+  background: #4524ad;
+  z-index: 3;
+}
+.integrated .surveyPin.newPin {
+  background: #426376;
+}
+.integrated .confirmArea {
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: #312253;
+  margin-top: 10px;
+}
+.integrated .confirmArea small {
+  display: block;
+}
+.integrated .confirmArea button {
+  background: #6140d6;
+  color: white;
+  min-height: 44px;
+  white-space: nowrap;
+  border-radius: 11px;
+  padding: 0 12px;
+}
+.integrated .campusViewport[data-selected="true"] .surveyBoard {
+  height: clamp(260px, 38vw, 480px);
+  aspect-ratio: auto;
+  margin: 0;
+  min-height: 0;
+}
+@media (max-width: 1000px) {
+  .campusTools h1 span {
+    font-size: 14px;
+  }
+  .campusTools button {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .facilityKey {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .integrated.step-pick .atlas.detail {
+    padding: 0;
+  }
+  .integrated .levelTabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    margin: 0 0 10px;
+  }
+  .integrated .demoHint {
+    margin-bottom: 10px;
+  }
+  .campusTools {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .integrated .surveyBoard {
+    height: clamp(280px, 92vw, 490px);
+  }
+  .integrated .campusViewport[data-crop="true"] .surveyBoard {
+    min-height: 0;
+    aspect-ratio: 1.32;
+    height: auto;
+  }
+  .integrated .campusViewport[data-selected="true"] .surveyBoard {
+    height: 145px;
+    aspect-ratio: auto;
+  }
+  .integrated .surveyPin {
+    width: 29px;
+    height: 29px;
+    border-width: 2px;
+  }
+  .surveyPin span {
+    font-size: 10px;
+  }
+  .integrated .mapHelp {
+    margin: 8px 0 0;
+    font-size: 12px;
+  }
+  .integrated .levelTabs button {
+    min-height: 42px;
+  }
+  .integrated .entry .spots small {
+    display: block;
+    margin: 0;
+  }
+  .integrated .confirmArea small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .campusTools h1 span {
+    display: none;
+  }
+  .facilityKey {
+    font-size: 11px;
+    gap: 3px 5px;
+  }
+  .facilityKey span {
+    gap: 2px;
+  }
+  .integrated .zoom button:nth-child(2) {
+    min-width: 54px;
+  }
+  .integrated .zoom button:nth-child(2) svg {
+    display: none;
+  }
+  .facilityKey {
+    margin-right: 150px;
+  }
+  .surveyBoard .northHint {
+    top: 4px;
+    right: 4px;
+    padding: 2px 4px;
+  }
+  .surveyPane {
+    inset: 7px;
+  }
+}
+@media (max-width: 359px) {
+  .campusTools button {
+    font-size: 12px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .integrated .levelTabs button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
+.integrated .campusViewport[data-selected="true"] .surveyPane {
+  overflow: hidden;
+  cursor: default;
+}
+.integrated .campusViewport[data-crop="true"][data-wing-view="N"] .surveyBoard {
+  aspect-ratio: 2.12;
+  min-height: 184px;
+}
+.integrated
+  .campusViewport[data-crop="true"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.newPin)[data-wing="N"] {
+  transform: translate(-50%, calc(-100% - 13px));
+}
+.campusViewport[data-crop="true"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.newPin)[data-wing="N"]:after {
+  position: absolute;
+  content: "";
+  width: 2px;
+  height: 15px;
+  top: 100%;
+  background: #6043c4;
+  border-radius: 1px;
+}
+.campusViewport[data-crop="true"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.newPin)[data-wing="N"]
+  span {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+@container (max-width: 580px) {
+  .integrated .surveyPane[data-overview="true"] .surveyPin:not(.currentPin) {
+    width: 25px;
+    height: 25px;
+    padding: 3px;
+  }
+  .integrated
+    .surveyPane[data-overview="true"]
+    .surveyPin:not(.currentPin)
+    span {
+    font-size: 10.5px;
+  }
+}
+/* In the full-floor overview the list carries the names. Keep the symbols legible. */
+.integrated
+  .campusViewport[data-crop="false"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.currentPin) {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #7045de47;
+}
+.integrated
+  .campusViewport[data-crop="false"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.currentPin)::before {
+  inset: -10px;
+}
+.integrated
+  .campusViewport[data-crop="false"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:not(.currentPin)
+  :is(svg, span) {
+  display: none;
+}
+.integrated
+  .campusViewport[data-crop="false"]
+  .surveyPane[data-overview="true"]
+  .surveyPin:is(:focus-visible, :hover)
+  span {
+  display: block;
+}

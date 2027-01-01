@@ -39,6 +39,61 @@ function mark(kind: Kind) {
       </text>
     );
 }
+const inactive = "#d7dbe3";
+const provisional = "#ffe0a3";
+const colors = { stairs: "#16795f", lift: "#6746bd", wc: "#176d9e" };
+export const restrictedFill = inactive;
+export const candidateFill = provisional;
+function Badge({ kind }: { kind: keyof typeof colors }) {
+  return (
+    <g
+      className="facilityBadge"
+      fill="none"
+      stroke="white"
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
+      <rect
+        x="-10"
+        y="-10"
+        width="20"
+        height="20"
+        rx="5"
+        fill={colors[kind]}
+        strokeWidth="1.4"
+      />
+      {kind === "stairs" ? (
+        <path d="M-6 5H-2V1H2V-3H6" />
+      ) : kind === "lift" ? (
+        <path d="M-3.5 5V-5m-2.5 3 2.5-3 2.5 3M3.5 -5V5m-2.5-3 2.5 3 2.5-3" />
+      ) : (
+        <text
+          y="3.1"
+          stroke="none"
+          fill="white"
+          fontWeight="800"
+          fontSize="8.2"
+        >
+          WC
+        </text>
+      )}
+    </g>
+  );
+}
+export function FacilityKey({ kind }: { kind: keyof typeof colors }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="-11 -11 22 22"
+      {...font}
+    >
+      <Badge kind={kind} />
+    </svg>
+  );
+}
 const font = {
   fontFamily: "Arial, sans-serif",
   textAnchor: "middle",
@@ -53,6 +108,8 @@ export function Legend({ data }: { data: Details }) {
       <ul>
         {(Object.keys(keys) as Kind[]).map(
           (k) =>
+            (!data.use?.reviewOnly ||
+              !["partition", "area", "blue", "unknown"].includes(k)) &&
             (k === "area" || data.items.some((p) => p.kind === k)) && (
               <li key={k}>
                 <svg aria-hidden="true" viewBox="-13 -10 26 20" {...font}>
@@ -62,18 +119,38 @@ export function Legend({ data }: { data: Details }) {
                     width="24"
                     height="18"
                     rx="4"
-                    fill={keys[k][1]}
+                    fill={
+                      data.use?.reviewOnly && k === "room"
+                        ? inactive
+                        : keys[k][1]
+                    }
                     stroke="#585362"
                     strokeDasharray={
                       k === "blue" || k === "unknown" ? "3 2" : undefined
                     }
                   />
-                  {mark(k)}
+                  {k === "stairs" || k === "lift" || k === "wc" ? (
+                    <Badge kind={k} />
+                  ) : (
+                    mark(k)
+                  )}
                 </svg>
-                {keys[k][0]}
+                {data.use?.reviewOnly && k === "room" ? "暂不开放" : keys[k][0]}
               </li>
             ),
         )}
+        {data.use?.candidates?.length ? (
+          <li>
+            <i className="candKey" />
+            疑似会议室
+          </li>
+        ) : null}
+        {data.use?.restricted?.length ? (
+          <li>
+            <i className="restKey" />
+            受限空间
+          </li>
+        ) : null}
       </ul>
     </div>
   );
@@ -83,11 +160,13 @@ export function Rooms({
   data,
   body,
   standalone,
+  survey,
 }: {
   drawing: Drawing;
   data: Details;
   body: string;
   standalone: boolean;
+  survey?: boolean;
 }) {
   const entries = data.items.map((item, index) => {
     const points = item.outline.map((p) =>
@@ -128,7 +207,37 @@ export function Rooms({
       height * 0.49,
     );
     const m = Math.min(1.6, width / 24, height / 21);
-    return { ...item, index, points: points.join(" "), x, y, size, m };
+    const candidate = item.label && data.use?.candidates?.includes(item.label);
+    const restricted = item.label && data.use?.restricted?.includes(item.label);
+    const muted = restricted || data.use?.reviewOnly;
+    const library =
+      survey && data.use?.anchors && !d.pieces.some((p) => p.direction === "E");
+    const pilotRoom =
+      item.label && data.use?.anchors?.[item.label.toLowerCase()];
+    const fill = candidate
+      ? provisional
+      : muted
+        ? inactive
+        : survey && item.kind === "room"
+          ? library && item.label?.startsWith("W")
+            ? "#fce4cc"
+            : library && pilotRoom
+              ? "#c5def6"
+              : "#f1f3f9"
+          : keys[item.kind][1];
+    return {
+      ...item,
+      index,
+      points: points.join(" "),
+      x,
+      y,
+      size,
+      m,
+      candidate,
+      restricted,
+      muted,
+      fill,
+    };
   });
   return (
     <g data-rooms={data.floorId} {...font}>
@@ -144,41 +253,87 @@ export function Rooms({
             key={String(stairs)}
             clipPath={stairs ? undefined : "url(#floor-body)"}
           >
-            {group.map(({ kind, label, points, index }, i) => (
-              <polygon
-                key={i}
-                data-space={kind}
-                data-item={standalone ? undefined : index}
-                points={points}
-                fill={keys[kind][1]}
-                stroke={kind === "area" ? "none" : "#585362"}
-                strokeWidth={standalone ? 1.55 : 0.8}
-                vectorEffect={standalone ? undefined : "non-scaling-stroke"}
-                strokeDasharray={
-                  kind === "blue" || kind === "unknown" ? "3 2" : undefined
-                }
-              >
-                <title>{label ?? keys[kind][0]}</title>
-              </polygon>
-            ))}
-            {group.map(({ kind, x, y, m, size, label }, i) =>
+            {group.map(
+              (
+                {
+                  kind,
+                  label,
+                  points,
+                  index,
+                  candidate,
+                  restricted,
+                  muted,
+                  fill,
+                },
+                i,
+              ) => (
+                <polygon
+                  key={i}
+                  data-space={kind}
+                  data-item={standalone ? undefined : index}
+                  points={points}
+                  data-candidate={candidate || undefined}
+                  data-muted={(muted && !candidate) || undefined}
+                  data-restricted={restricted || undefined}
+                  fill={fill}
+                  stroke={
+                    candidate
+                      ? "#995c0e"
+                      : muted
+                        ? "#959cac"
+                        : kind === "area"
+                          ? "none"
+                          : survey
+                            ? "#9ba7bd"
+                            : "#6f6b7e"
+                  }
+                  strokeWidth={standalone ? 1.55 : 0.8}
+                  vectorEffect={standalone ? undefined : "non-scaling-stroke"}
+                  strokeDasharray={
+                    candidate
+                      ? "4 2"
+                      : !muted && (kind === "blue" || kind === "unknown")
+                        ? "3 2"
+                        : undefined
+                  }
+                >
+                  <title>
+                    {candidate
+                      ? label +
+                        (survey
+                          ? " · Possible meeting room, unconfirmed"
+                          : " · 疑似会议室，待核实")
+                      : restricted
+                        ? label + (survey ? " · Restricted" : " · 受限")
+                        : muted && kind !== "stairs" && kind !== "lift"
+                          ? survey
+                            ? "Unavailable"
+                            : "暂不开放"
+                          : (label ?? keys[kind][0])}
+                  </title>
+                </polygon>
+              ),
+            )}
+            {group.map(({ kind, x, y, m, size, label, candidate, muted }, i) =>
               label ? (
                 <text
                   key={i}
                   data-room={label}
+                  data-candidate={candidate || undefined}
                   pointerEvents="none"
                   x={x}
                   y={y + size * 0.34}
-                  fill="#24222a"
+                  fill={candidate ? "#71400c" : "#24222a"}
                   fontSize={size}
                 >
                   {label}
                 </text>
               ) : (
-                mark(kind) && (
+                !muted &&
+                (kind === "blue" || kind === "unknown") && (
                   <g
                     key={i}
-                    data-symbol=""
+                    data-uncertain=""
                     pointerEvents="none"
                     transform={`translate(${x} ${y}) scale(${m})`}
                   >
@@ -190,6 +345,18 @@ export function Rooms({
           </g>
         );
       })}
+      {entries.map(({ kind, x, y, m, index }) =>
+        kind === "stairs" || kind === "lift" || kind === "wc" ? (
+          <g
+            key={index}
+            data-symbol={kind}
+            pointerEvents="none"
+            transform={`translate(${x} ${y})${standalone ? " scale(" + m + ")" : ""}`}
+          >
+            <Badge kind={kind} />
+          </g>
+        ) : null,
+      )}
     </g>
   );
 }

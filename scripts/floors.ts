@@ -10,7 +10,13 @@ import {
   readdirSync,
 } from "node:fs";
 import { floors } from "../src/floors/levels";
-import { prepare, prepareDetails, prepareNote } from "../src/floors/geometry";
+import {
+  prepare,
+  prepareDetails,
+  prepareNote,
+  accessSchema,
+  reviewDetails,
+} from "../src/floors/geometry";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const test = process.argv.includes("--fixture");
@@ -27,14 +33,30 @@ if (
   )
 )
   throw Error("Use only one normalized geometry JSON per listed floor");
+const policy =
+  !test && existsSync(".local/floor-use.json")
+    ? accessSchema.parse(JSON.parse(read(".local/floor-use.json")))
+    : undefined;
+if (
+  policy &&
+  Object.keys(policy.floors).some((id) => !floors.some((f) => f.floorId === id))
+)
+  throw Error("Unrecognized floor in access settings");
 const sheets = floors.map((f) => {
   const path = input + "/" + f.floorId + ".json";
   const drawing = existsSync(path) ? prepare(f, JSON.parse(read(path))) : null;
   const overlay = ".local/room-details/" + f.floorId + ".json";
-  const details =
+  const rawDetails =
     !test && drawing && existsSync(overlay)
       ? prepareDetails(drawing, JSON.parse(read(overlay)))
       : undefined;
+  const use = policy?.floors[f.floorId];
+  if (use && (!drawing || !rawDetails))
+    throw Error("Missing drawing for review overlay");
+  const details =
+    use && rawDetails && drawing
+      ? reviewDetails(drawing, rawDetails, use, policy!.revision)
+      : rawDetails;
   const noteFile = ".local/floor-notes/" + f.floorId + ".json";
   const note =
     !test && drawing && existsSync(noteFile)
@@ -43,6 +65,19 @@ const sheets = floors.map((f) => {
   return { ...f, drawing, details, note };
 });
 if (!test) {
+  writeFileSync(
+    ".local/campus-sheets.json",
+    JSON.stringify({
+      revision: policy?.mapRevision,
+      sheets: sheets.map(({ drawing, details, floorId, label }) => ({
+        drawing,
+        details,
+        floorId,
+        label,
+      })),
+    }),
+    { mode: 0o600 },
+  );
   for (const { drawing, floorId, details } of sheets) {
     if (!drawing) continue;
     if (details) {

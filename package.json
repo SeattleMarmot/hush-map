@@ -7,6 +7,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "build:campus": "npm run build:floors && node scripts/package.mjs --campus",
     "build:library": "tsc --noEmit && node scripts/package.mjs --library",
     "test:library": "playwright test --config tests/library.config.ts",
     "dev": "vite --host 127.0.0.1",
@@ -24,7 +25,8 @@
     "simulate": "npm run build:collection && node .local/collector.mjs simulate",
     "test:collection": "npm run build:collection && playwright test --config tests/collection.config.ts",
     "build:floors": "esbuild scripts/floors.ts --bundle --platform=node --format=esm --packages=external --outfile=.local/build-floors.mjs && node .local/build-floors.mjs",
-    "test:floors": "npm run build:floors && playwright test --config tests/floors.config.ts"
+    "test:floors": "npm run build:floors && playwright test --config tests/floors.config.ts",
+    "test:campus": "playwright test --config tests/campus.config.ts"
   },
   "dependencies": {
     "react": "^19.2.1",

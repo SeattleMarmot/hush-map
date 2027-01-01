@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { prepare } from "../src/floors/geometry";
+import { prepare, accessSchema } from "../src/floors/geometry";
 import { floors } from "../src/floors/levels";
 
 const path = ".local/floor-tests";
@@ -309,9 +309,39 @@ test("offline overlays match every local sheet, preserve labels and support zoom
     const data = JSON.parse(readFileSync(filename, "utf8"));
     await page.getByRole("button", { name: f.label, exact: true }).click();
     await expect(pane).toHaveAttribute("data-zoom", "1");
+    const use = existsSync(".local/floor-use.json")
+      ? accessSchema.parse(
+          JSON.parse(readFileSync(".local/floor-use.json", "utf8")),
+        ).floors[f.floorId]
+      : undefined;
     const shown = page.locator("[data-room]");
+    const approved = [...(use?.candidates ?? []), ...(use?.restricted ?? [])];
+    if (use?.reviewOnly) {
+      await expect(page.locator(".meetingList button")).toHaveCount(
+        use.candidates?.length ?? 0,
+      );
+      await expect(page.locator("polygon[data-candidate]")).toHaveCount(
+        use.candidates?.length ?? 0,
+      );
+    }
+    for (const kind of ["lift", "stairs", "wc"]) {
+      const count = data.items.filter(
+        (item: { kind: string }) => item.kind === kind,
+      ).length;
+      const symbols = page.locator('[data-symbol="' + kind + '"]');
+      await expect(symbols).toHaveCount(count);
+      if (count) {
+        const badge = symbols.first().locator("rect");
+        await expect(badge).toBeVisible();
+        expect((await badge.boundingBox())!.width).toBeGreaterThan(12);
+      }
+    }
     expect(await shown.allTextContents()).toEqual(
-      data.items.flatMap((p: { label?: string }) => (p.label ? [p.label] : [])),
+      data.items.flatMap((p: { label?: string }) =>
+        p.label && (!use?.reviewOnly || approved.includes(p.label))
+          ? [p.label]
+          : [],
+      ),
     );
     const svg = readFileSync(
       "release/Room-SVG/" + data.revision + "/" + f.floorId + ".svg",
@@ -516,4 +546,53 @@ test("two-finger zoom and one-finger drag stay inside the local map", async ({
   await page.getByRole("button", { name: "适合窗口" }).tap();
   await expect(el).toHaveAttribute("data-zoom", "1");
   await page.close();
+});
+
+test("pinch via wheel or WebKit gesture works before focus on every floor", async ({
+  page,
+}) => {
+  await page.goto(url(path + "/fixture.html"));
+  const el = page.locator(".plan");
+  for (const f of floors) {
+    await page.getByRole("button", { name: f.label, exact: true }).click();
+    const pinch = async (deltaY: number) =>
+      el.evaluate((target, dy) => {
+        const rect = target.getBoundingClientRect();
+        return !target.dispatchEvent(
+          new WheelEvent("wheel", {
+            bubbles: true,
+            cancelable: true,
+            ctrlKey: true,
+            deltaY: dy,
+            clientX: rect.x + rect.width / 2,
+            clientY: rect.y + rect.height / 2,
+          }),
+        );
+      }, deltaY);
+    expect(await pinch(-75)).toBe(true);
+    await expect
+      .poll(async () => Number(await el.getAttribute("data-zoom")))
+      .toBeGreaterThan(2);
+    expect(await pinch(100)).toBe(true);
+    await expect(el).toHaveAttribute("data-zoom", "1");
+    const gesture = async (scale: number) =>
+      el.evaluate((target, k) => {
+        for (const [name, value] of [
+          ["gesturestart", 1],
+          ["gesturechange", k],
+          ["gestureend", k],
+        ] as const) {
+          target.dispatchEvent(
+            Object.assign(
+              new Event(name, { bubbles: true, cancelable: true }),
+              { scale: value },
+            ),
+          );
+        }
+      }, scale);
+    await gesture(2);
+    await expect(el).toHaveAttribute("data-zoom", "2");
+    await gesture(0.5);
+    await expect(el).toHaveAttribute("data-zoom", "1");
+  }
 });
