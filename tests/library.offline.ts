@@ -32,7 +32,7 @@ test("offline map, independent answers, storage and both CSVs", async ({
       ),
     ).toBeTruthy();
     await expect(p.locator("body")).not.toContainText(
-      /Hush Index|recommend|other ratings|report[s]? saved|Typical only|recent reports|Top matches|seats|lighting/i,
+      /Hush Index|recommend|other ratings|report[s]? saved|Typical only|recent reports|Top matches|lighting/i,
     );
     await expect(
       p.locator(
@@ -78,7 +78,12 @@ test("offline map, independent answers, storage and both CSVs", async ({
   await tap(option("noise", "Not sure"));
   await tap(option("crowd", "Not sure"));
   await expect(submit).toBeDisabled();
+  await expect(p.locator(".options.noise small")).toHaveCount(5);
+  await expect(p.locator(".options.crowd small")).toHaveCount(4);
   await tap(option("crowd", "Busy"));
+  await tap(option("seats", "A few left"));
+  await tap(button("Clear seat answer"));
+  await expect(p.locator(".seats input:checked")).toHaveCount(0);
   await expect(submit).toBeEnabled();
   await check("now");
   await tap(submit);
@@ -88,7 +93,19 @@ test("offline map, independent answers, storage and both CSVs", async ({
   await tap(button("6F"));
   await expect(
     p.locator('.localSheet[data-floor="library-6"] .marker'),
-  ).toHaveCount(4);
+  ).toHaveCount(3);
+  await expect(p.locator(".accessNote")).toContainText("Restricted");
+  await expect(
+    p.locator('[data-place="n606"], [data-area="n606"]'),
+  ).toHaveCount(0);
+  await tap(p.locator(".lockedPin"));
+  await expect(p.locator("form")).toHaveCount(0);
+  await tap(button("Add a pin"));
+  await tap(p.locator(".lockedPin"));
+  await expect(
+    p.locator(".previewCell, .confirmArea, [data-zone='3']"),
+  ).toHaveCount(0);
+  await tap(button("Cancel"));
   await check("6F");
   await tap(p.locator("[data-place=n6-f]"));
   await expect(p.locator(".where")).toContainText("6F · N");
@@ -102,14 +119,24 @@ test("offline map, independent answers, storage and both CSVs", async ({
   await expect(
     p.locator(".crowd input:checked,.noise input:checked"),
   ).toHaveCount(0);
-  await tap(option("noise", "2Quiet"));
+  await tap(option("day", "Weekend"));
+  await tap(option("noise", "Very quiet"));
+  await tap(option("seats", "Easy to find"));
+  await tap(option("crowd", "Busy"));
+  await expect(submit).toBeDisabled();
+  await tap(option("recency", "Past 7 days"));
+  await expect(
+    p.locator(".crowd input:checked,.noise input:checked,.seats input:checked"),
+  ).toHaveCount(0);
+  await tap(p.locator('input[name=noise][value="2"]'));
+  await tap(option("seats", "A few left"));
   await tap(option("crowd", "Not sure"));
   await check("typical");
   await tap(submit);
   await tap(button("Done"));
   await p.reload();
   await tap(button("6F"));
-  await tap(button("Scholar’s Space"));
+  await tap(button("Library D"));
   await tap(option("visit", "Typical"));
   await tap(option("slot", "Morning"));
   await tap(option("noise", "Very quiet"));
@@ -117,6 +144,7 @@ test("offline map, independent answers, storage and both CSVs", async ({
   await expect(p.locator(".slot,.noise input:checked")).toHaveCount(0);
   await tap(option("noise", "Soft talk"));
   await tap(option("crowd", "Some people"));
+  await tap(option("seats", "None free"));
   await tap(submit);
   await tap(button("Done"));
   await tap(p.locator("summary"));
@@ -146,6 +174,10 @@ test("offline map, independent answers, storage and both CSVs", async ({
     observed_at_utc: "2026-12-31T06:00:00.000Z",
     noise_level: "",
     crowd: "Busy",
+    seats: "",
+    day_type: "weekday",
+    visit_recency: "",
+    observed_date_local: "2026-12-31",
   });
   expect(rows.find((r) => r.place_id === "n6-f")).toMatchObject({
     floor_id: "library-6",
@@ -154,8 +186,18 @@ test("offline map, independent answers, storage and both CSVs", async ({
     observed_at_utc: "",
     noise_level: "2",
     crowd: "",
+    seats: "Limited",
+    day_type: "weekend",
+    visit_recency: "past_7_days",
+    observed_date_local: "",
   });
-  expect(rows.find((r) => r.place_id === "n606")).toMatchObject({
+  expect(places.find((r) => r.place_id === "n606")).toMatchObject({
+    status: "restricted",
+    resolved_place_id: "",
+  });
+  expect(rows.some((r) => r.place_id === "n606")).toBe(false);
+  expect(rows.find((r) => r.place_id === "n6-d")).toMatchObject({
+    seats: "No",
     floor_id: "library-6",
     noise_level: "3",
     crowd: "Some people",
@@ -163,7 +205,7 @@ test("offline map, independent answers, storage and both CSVs", async ({
   expect(errors).toEqual([]);
 });
 
-test("all eight neutral map pins select the matching reference on their floor", async ({
+test("all seven accessible map pins select the matching reference on their floor", async ({
   page: p,
   isMobile,
 }) => {
@@ -171,7 +213,7 @@ test("all eight neutral map pins select the matching reference on their floor", 
   for (const level of ["5F", "6F"]) {
     await p.getByRole("button", { name: level, exact: true }).click();
     const pins = p.locator(".marker");
-    await expect(pins).toHaveCount(4);
+    await expect(pins).toHaveCount(level === "5F" ? 4 : 3);
     for (const pin of await pins.all()) {
       const label = await pin.getAttribute("aria-label");
       if (isMobile) await pin.tap();
@@ -252,22 +294,30 @@ test("overview, zoom, pan and grouped pending pin", async ({
   });
   await expect(p.locator("form")).toHaveCount(0);
   await tap(button("Add a pin"));
-  await expect(p.locator(".groupHit[data-show=true]")).toHaveCount(5);
+  await expect(p.locator(".zoneHit")).toHaveCount(3);
   await p.screenshot({
     path: ".local/evidence/" + info.project.name + "-add.png",
     fullPage: true,
   });
   // A tap near a known pin must reuse its original ID.
-  await p.locator('[data-area="n505"]').press("Enter");
+  const allowed = p.locator('[data-zone="1"]');
+  const box = (await allowed.boundingBox())!;
+  const near = { x: box.width * 0.16, y: box.height * 0.4 };
+  if (isMobile) await allowed.tap({ position: near });
+  else await allowed.click({ position: near });
+  await tap(button("Use Academic Commons"));
   await expect(p.locator("form h2")).toHaveText("Academic Commons");
   await tap(button("Change spot"));
-  for (const fraction of [0.25, 0.75]) {
+  for (const fraction of [0.8, 0.815, 0.94]) {
     await tap(button("Add a pin"));
-    const area = p.locator(".groupHit[data-new=true]");
+    const area = p.locator('[data-zone="1"]');
     const r = (await area.boundingBox())!;
-    const position = { x: r.width * fraction, y: r.height * 0.5 };
+    const position = { x: r.width * fraction, y: r.height * 0.28 };
     if (isMobile) await area.tap({ position });
     else await area.click({ position });
+    await expect(p.locator(".previewCell")).toHaveCount(1);
+    await expect(p.locator(".mapHelp")).toContainText("Pending review");
+    await tap(button("Use this area"));
     await expect(p.locator("form h2")).toHaveText("Suggested study area");
     await expect(p.locator(".marker")).toHaveCount(1);
     await expect(p.locator(".groupHit,.wingZone")).toHaveCount(0);
@@ -280,7 +330,7 @@ test("overview, zoom, pan and grouped pending pin", async ({
     for (const item of ["visit", "noise", "crowd"])
       await tap(p.locator("." + item + " label").first());
     await tap(button("Submit demo"));
-    if (fraction < 0.5) await tap(button("Add another spot"));
+    if (fraction < 0.9) await tap(button("Add another spot"));
   }
   await tap(button("Done"));
   await tap(p.locator("summary"));
@@ -294,9 +344,14 @@ test("overview, zoom, pan and grouped pending pin", async ({
   }
   const places = await csv("Places"),
     rows = await csv("Observations");
-  expect(places.filter((row) => row.includes(",pending,demo"))).toHaveLength(1);
-  expect(rows).toHaveLength(2);
-  for (const r of rows) expect(r).toContain(",pending-n5-04,library-5,");
+  const pending = places.filter((row) => row.includes(",pending,demo"));
+  expect(pending).toHaveLength(2);
+  expect(rows).toHaveLength(3);
+  const ids = rows.map((row) => row.split(",")[1]);
+  expect(ids[0]).toBe(ids[1]);
+  expect(ids[1]).not.toBe(ids[2]);
+  for (const id of ids)
+    expect(pending.some((row) => row.startsWith(id + ","))).toBe(true);
 });
 
 test("a zoomed 6F area opens the right close-up and returns to zoom", async ({
@@ -316,8 +371,13 @@ test("a zoomed 6F area opens the right close-up and returns to zoom", async ({
     fullPage: true,
     animations: "disabled",
   });
-  await tap(p.locator("[data-area=pending-n6-04]"));
-  await expect(p.locator(".where")).toContainText("6F · N · N6-04");
+  const target = p.locator('[data-zone="2"]');
+  const rect = (await target.boundingBox())!;
+  const at = { x: rect.width * 0.19, y: rect.height * 0.77 };
+  if (isMobile) await target.tap({ position: at });
+  else await target.click({ position: at });
+  await tap(button("Use this area"));
+  await expect(p.locator(".where")).toContainText("6F · N · N6");
   await expect(p.locator(".marker")).toHaveCount(1);
   await tap(button("Change spot"));
   await expect(viewport).toHaveAttribute("data-zoom", "1.6");
@@ -325,4 +385,127 @@ test("a zoomed 6F area opens the right close-up and returns to zoom", async ({
   await tap(button("Library D"));
   await expect(p.locator("form h2")).toHaveText("Library D");
   await expect(p.locator(".groupHit,.wingZone,.model")).toHaveCount(0);
+});
+
+test("keyboard preview clears on list selection and a locked room cannot confirm it", async ({
+  page: p,
+}) => {
+  const button = (name: string) => p.getByRole("button", { name, exact: true });
+  await p.goto(file);
+  await button("6F").click();
+  await button("Add a pin").click();
+  const zone = p.locator('[data-zone="2"]');
+  await zone.press("Enter");
+  await zone.press("ArrowLeft");
+  await expect(button("Use this area")).toBeVisible();
+  await p.locator('[data-place="n6-f"]').click();
+  await expect(p.locator("form h2")).toHaveText("Library F");
+  await expect(p.locator(".previewCell")).toHaveCount(0);
+  await expect(p.locator(".marker span").last()).toBeVisible();
+  await button("Change spot").click();
+  await expect(button("Add a pin")).toBeVisible();
+  await expect(p.locator(".confirmArea")).toHaveCount(0);
+  await button("Add a pin").click();
+  await zone.press("ArrowDown");
+  await expect(p.locator(".confirmArea")).toHaveCount(1);
+  await p.locator(".lockedPin").click();
+  await expect(p.locator(".previewCell,.confirmArea,form")).toHaveCount(0);
+  await expect(p.locator(".mapHelp")).toContainText("restricted");
+  await zone.press("ArrowDown");
+  await zone.press("Enter");
+  await expect(p.locator("form h2")).toHaveText("Suggested study area");
+  await expect(p.locator("form .tip")).toContainText("Pending review");
+  await button("Change spot").click();
+  await expect(p.locator(".spots button")).toHaveCount(3);
+  expect(await p.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test("old impressions, a legacy restricted row and a new check-in export together", async ({
+  page: p,
+}) => {
+  await p.clock.setFixedTime(new Date("2027-01-01T16:03:00Z"));
+  await p.goto(file);
+  await p.evaluate(() => {
+    const version = "library-checkin-1";
+    const mapRevision = "library-demo-1";
+    const entries = [
+      {
+        placeId: "pending-n5-04",
+        floorId: "library-5",
+        reportType: "typical",
+        timeBlock: "morning",
+      },
+      {
+        placeId: "n606",
+        floorId: "library-6",
+        reportType: "live",
+        timeBlock: "afternoon",
+        observedAt: "2026-12-31T06:00:00.000Z",
+      },
+    ];
+    entries.forEach((v, i) => {
+      const reportId = String(i + 1).repeat(32);
+      const key = [
+        "hush",
+        "experiment",
+        version,
+        "grove",
+        mapRevision,
+        reportId,
+      ].join(":");
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          ...v,
+          reportId,
+          mapRevision,
+          version,
+          source: "demo",
+          crowd: "Busy",
+          noiseLevel: 3,
+          submittedAt: "2026-12-31T06:00:00.000Z",
+        }),
+      );
+    });
+  });
+  const button = (name: string) => p.getByRole("button", { name, exact: true });
+  await button("5F").click();
+  await button("Academic Commons").click();
+  for (const [name, value] of [
+    ["visit", "live"],
+    ["noise", "2"],
+    ["crowd", "Busy"],
+    ["seats", "Yes"],
+  ]) {
+    await p
+      .locator('input[name="' + name + '"][value="' + value + '"]')
+      .check();
+  }
+  await button("Submit demo").click();
+  await button("Done").click();
+  await p.locator("summary").click();
+  const csv = async (name: string) => {
+    const download = p.waitForEvent("download");
+    await button(name + ".csv").click();
+    return (await readFile(await (await download).path(), "utf8"))
+      .trim()
+      .split("\r\n")
+      .slice(1);
+  };
+  const places = await csv("Places");
+  const rows = await csv("Observations");
+  expect(places.filter((row) => row.includes(",pending,demo,"))).toHaveLength(
+    1,
+  );
+  expect(rows).toHaveLength(3);
+  expect(rows.find((r) => r.includes(",pending-n5-04,"))).toMatch(
+    /library-checkin-1,demo,,,,,$/,
+  );
+  expect(rows.find((r) => r.includes(",n606,"))).toMatch(
+    /library-checkin-1,demo,,weekday,,2026-12-31,$/,
+  );
+  expect(rows.find((r) => r.includes(",n505,"))).toMatch(
+    /library-checkin-2,demo,Yes,weekend,,2027-01-02,n505$/,
+  );
+  expect(await p.evaluate(() => localStorage.length)).toBe(3);
 });

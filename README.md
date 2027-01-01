@@ -1,18 +1,17 @@
-# Campus check-in · 5F / 6F offline experiment
+# Campus check-in · Library 5F / 6F
 
-Open [release/Library-5F-6F.html](release/Library-5F-6F.html) directly in Chrome after saving it locally. Use invented answers only. The eight unverified reference pins and the floor drawings come from the existing library demo. This separate experiment has no room, accounts, uploads or recommendation screen.
+**[中文图解、修改理由与验收清单](docs/library-checkin-zh.md)** · [Open the offline demo after extracting the ZIP](release/Library-5F-6F.html)
 
-Start on the campus overview. Choose 5F or 6F to open only the library drawing. Zoom with + and − or pinch, drag to move, and use Fit map to reset. Keyboard users can use +, − and 0 while focusing the map. Tap a study area or select a pin or list item. Only the selected spot is marked in the close-up.
+This is the standalone library survey based on [the 5F / 6F experiment](https://github.com/SeattleMarmot/hush-map/tree/86ac78f2bf002bc1cca201c51bb4ecb78cf03117). Open `release/Library-5F-6F.html` in Chrome. Use fictional responses only. The floor plans and study-area boundaries are illustrative. The survey stores entries in this browser. It does not connect to the ranking demo, a shared room or a review server.
 
-Add a pin shows temporary group boundaries. Taps in an existing group share its ID. The + areas demonstrate proposed pins, one per floor. Repeated submissions in the same area share a single pending place in Places.csv. Each observation remains separate. The export stores the group center and never the exact seat. Only submitted pending areas are included. They stay out of the public list.
+1. Select a floor, then a pin or listed spot. Seven spots accept check-ins. N606 remains visible as restricted under the [NYU Shanghai Library policy](https://library.shanghai.nyu.edu/scholars-space-policy). The check-in, suggestion and merge paths exclude that room.
+2. Use **Now** for a current visit. **Typical** requires weekday or weekend, a time block and the age of the memory. Changing the visit context clears the ratings. Noise and crowding have examples. You can answer “Not sure” to one of those two questions. Seat availability is optional and can be cleared.
+3. To suggest an unlisted area, use **Add a pin** and tap inside a dashed study zone. Zoom or drag for detail. Keyboard users can focus a zone, use arrows to adjust the selection and Enter to confirm. The preview groups nearby taps and can reuse a known spot. Only the coarse area ID is saved with each submitted observation.
+4. After **Done**, open **Demo CSV exports**. To reopen it later, append `#export` to the same file URL and reload. The export reads both v1 and v2 entries for this map revision, including historical v1 room references. Missing responses are empty. Clearing browser data or changing the file path may affect access to earlier records.
 
-For the next drawing pass, edit [demo-groups.json](src/collection/demo-groups.json) alongside [the manifest](src/data/campus.demo.json). Each group refers to a zero-based libraryZones index with optional normalized edges inside that zone. Use an existing place ID or a distinct pending ID. Verify groups on the new drawing and bump the map revision when replacing the schematic. These demo boundaries are approximate.
+Join the two files by `place_id`, `floor_id` and `map_revision`. Keep the original IDs. Use `resolved_place_id` for reviewed grouping, ignoring blank values. In [reviewed-pins.json](src/collection/reviewed-pins.json) the team can map a submitted pending ID to a reference on the same floor and wing, then rebuild. Never edit this file from the student form. [Group boundaries](src/collection/demo-groups.json) and the [map manifest](src/data/campus.demo.json) must be reviewed together. Change the map revision when changing geometry or the grouping grid.
 
-Choose Now for the current Shanghai time or Typical and one explicit time block. Answer both questions. One “Not sure” is allowed and exports as a blank. Changing the visit or time block clears ratings. Submit, then choose Add another spot or Done.
-
-After Done, expand Demo CSV exports. To reopen the export screen without another entry, open the same file with `#export` appended to its URL and reload. Join the files by `place_id`, `floor_id` and `map_revision`. Only Now rows include an observation timestamp. Both timestamps are UTC. Time blocks use Asia/Shanghai. No student identity is collected. A separate local storage namespace isolates these simulated entries. Anyone with access to that browser profile can read them. Moving the file or clearing browser data may make the records inaccessible.
-
-Rebuild with `npm ci` then `npm run build:library`. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:library` (installed Chrome). The last command opens the bundled file offline using temporary browser profiles. OpenAI Codex assisted with this experimental entry and its tests.
+For development use Node 22.13+ and installed Chrome. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build:library` and `npm run test:library`. The separate Hush build below targets a different entry point. OpenAI Codex assisted with this experiment, tests and documentation.
 
 ---
 

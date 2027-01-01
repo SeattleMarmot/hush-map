@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Check,
+  LockKeyhole,
   ChevronRight,
   ArrowLeft,
   Download,
@@ -12,7 +13,6 @@ import {
 import { Model } from "../features/campus/Model";
 import { Compass } from "../features/campus/Compass";
 import { DetailMap } from "./DetailMap";
-import { anchors } from "../features/summary/Noise";
 import { crowds } from "../domain/validation";
 import { libraryData, periods, type Answers, type Slot } from "./data";
 import "@fontsource-variable/dm-sans/wght.css";
@@ -27,14 +27,31 @@ const times: Record<Slot, string> = {
   afternoon: "14–18",
   evening: "18–05",
 };
+const soundScale = [
+  [1, "Very quiet", "Just pages turning or keys tapping"],
+  [2, "Quiet", "An occasional whisper"],
+  [3, "Soft talk", "One quiet conversation nearby"],
+  [4, "Loud", "Several groups talking at once"],
+  [5, "Very loud", "Raised voices across the room"],
+  [null, "Not sure"],
+] as const;
+const crowdHints: Record<(typeof crowds)[number], string> = {
+  Empty: "No one else here",
+  "Some people": "Less than half the seats in use",
+  Busy: "50–89% of seats in use",
+  Full: "90% or more in use",
+};
+
 function Options<T extends string | number | null>({
   title,
   name,
+  optional = false,
   values,
   value,
   onSelect,
 }: {
   title: string;
+  optional?: boolean;
   name: string;
   values: readonly (readonly [T, string, string?])[];
   value: T | undefined;
@@ -42,13 +59,17 @@ function Options<T extends string | number | null>({
 }) {
   return (
     <fieldset className={"options " + name}>
-      <legend>{title}</legend>
+      <legend>
+        {title}
+        {optional && <small>Optional</small>}
+      </legend>
       <div>
         {values.map(([id, label, hint]) => (
           <label key={String(id)} className={id === null ? "unsure" : ""}>
             <input
               type="radio"
               name={name}
+              value={id ?? "unsure"}
               checked={value === id}
               onChange={() => onSelect(id)}
             />
@@ -73,7 +94,8 @@ function CheckIn({
   complete: () => void;
 }) {
   const [fields, set] = useState<Partial<Answers>>({});
-  const { reportType, timeBlock, noiseLevel, crowd } = fields;
+  const { reportType, timeBlock, dayType, recency, noiseLevel, crowd, seats } =
+    fields;
   const [error, fail] = useState(false);
   const pending = useRef<ReturnType<typeof library.makeRow> | undefined>(
     undefined,
@@ -86,7 +108,7 @@ function CheckIn({
   const empty = noiseLevel === null && crowd === null;
   const ready =
     reportType &&
-    (reportType === "live" || timeBlock) &&
+    (reportType === "live" || (timeBlock && dayType && recency)) &&
     noiseLevel !== undefined &&
     crowd !== undefined &&
     !empty;
@@ -100,7 +122,10 @@ function CheckIn({
             reportType,
             noiseLevel,
             crowd,
-            timeBlock,
+            seats,
+            ...(reportType === "typical"
+              ? { timeBlock, dayType, recency }
+              : {}),
           });
           library.save(pending.current);
           complete();
@@ -119,7 +144,7 @@ function CheckIn({
       </p>
       {place.status === "pending" && (
         <p className="tip">
-          Demo pin · Grouped with nearby tables, pending review.
+          Pending review · Only an approximate area is saved.
         </p>
       )}
       <Options
@@ -127,46 +152,108 @@ function CheckIn({
         name="visit"
         values={[
           ["live", "Now", "Here at the moment"],
-          ["typical", "Typical", "Your usual visit"],
+          ["typical", "Typical", "From memory"],
         ]}
         value={reportType}
         onSelect={(v) => change({ reportType: v })}
       />
       {reportType === "typical" && (
-        <Options
-          title="What time of day?"
-          name="slot"
-          values={periods.map((p) => [p, p, times[p]] as const)}
-          value={timeBlock}
-          onSelect={(v) => change({ reportType, timeBlock: v })}
-        />
+        <div className="visitDetails">
+          <p className="tip">
+            Think of one past visit. It won’t count as a live report.
+          </p>
+          <Options
+            title="What kind of day?"
+            name="day"
+            values={
+              [
+                ["weekday", "Weekday", "Mon–Fri"],
+                ["weekend", "Weekend", "Sat–Sun"],
+              ] as const
+            }
+            value={dayType}
+            onSelect={(v) =>
+              change({ reportType, dayType: v, timeBlock, recency })
+            }
+          />
+          <Options
+            title="What time of day?"
+            name="slot"
+            values={periods.map((p) => [p, p, times[p]] as const)}
+            value={timeBlock}
+            onSelect={(v) =>
+              change({ reportType, timeBlock: v, dayType, recency })
+            }
+          />
+          <Options
+            title="How long ago?"
+            name="recency"
+            values={
+              [
+                ["past_7_days", "Past 7 days"],
+                ["older", "More than 7 days ago"],
+              ] as const
+            }
+            value={recency}
+            onSelect={(v) =>
+              change({ reportType, recency: v, timeBlock, dayType })
+            }
+          />
+        </div>
       )}
       {reportType === "live" && (
-        <p className="tip">Shanghai time is recorded when you submit.</p>
+        <p className="tip">
+          Shanghai date and time are recorded when you submit.
+        </p>
       )}
       <Options
-        title="How noisy is it?"
+        title={
+          reportType === "typical" ? "How noisy was it?" : "How noisy is it?"
+        }
         name="noise"
-        values={[
-          ...anchors.map(
-            ([text], i) =>
-              [
-                (i + 1) as NonNullable<Answers["noiseLevel"]>,
-                i === 2 ? "Soft talk" : text,
-              ] as const,
-          ),
-          [null, "Not sure"],
-        ]}
+        values={soundScale}
         value={noiseLevel}
         onSelect={(v) => change({ ...fields, noiseLevel: v })}
       />
       <Options
-        title="How crowded is it?"
+        title={
+          reportType === "typical"
+            ? "How crowded was it?"
+            : "How crowded is it?"
+        }
         name="crowd"
-        values={[...crowds.map((c) => [c, c] as const), [null, "Not sure"]]}
+        values={[
+          ...crowds.map((c) => [c, c, crowdHints[c]] as const),
+          [null, "Not sure"],
+        ]}
         value={crowd}
         onSelect={(v) => change({ ...fields, crowd: v })}
       />
+      <Options
+        title={
+          reportType === "typical" ? "Any free seats then?" : "Any free seats?"
+        }
+        name="seats"
+        optional
+        values={
+          [
+            ["Yes", "Easy to find"],
+            ["Limited", "A few left"],
+            ["No", "None free"],
+          ] as const
+        }
+        value={seats}
+        onSelect={(v) => change({ ...fields, seats: v })}
+      />
+      {seats && (
+        <button
+          type="button"
+          className="clearSeat"
+          onClick={() => change({ ...fields, seats: undefined })}
+        >
+          Clear seat answer
+        </button>
+      )}
       {empty && (
         <p role="status">Choose at least one rating, or try another spot.</p>
       )}
@@ -203,7 +290,8 @@ function Exports() {
     <details>
       <summary>Demo CSV exports</summary>
       <p>
-        Local test files only. This browser’s simulated entries are included.
+        Local test files only. Match the two exports by place ID, floor and map
+        revision. New areas stay pending until reviewed.
       </p>
       {(["Places", "Observations"] as const).map((kind) => (
         <button key={kind} onClick={() => download(kind)}>
@@ -221,7 +309,7 @@ function Exports() {
 }
 
 function App() {
-  const { campus, levels, spots, catalog, areas } = library;
+  const { campus, levels, spots, catalog, areas, zones } = library;
   const [preview, hover] = useState<number>();
   const [level, setLevel] = useState(levels[0]);
   const [wing, focusWing] = useState<string>();
@@ -249,12 +337,13 @@ function App() {
   const available = spots.filter((p) =>
     level.plans.some((f) => f.floorId === p.floorId),
   );
+  const restricted = available.filter((p) => p.status === "restricted");
   function pick(id: string) {
     const spot = catalog.find(
       (p) =>
         p.placeId === id && level.plans.some((f) => f.floorId === p.floorId),
     );
-    if (!spot) return;
+    if (!spot || spot.status === "restricted") return;
 
     select(spot);
 
@@ -332,6 +421,7 @@ function App() {
               key={level.order}
               floor={level.plans[0]}
               spots={available}
+              zones={zones.filter((z) => z.floorId === level.plans[0].floorId)}
               areas={areas.filter(
                 (a) => a.spot.floorId === level.plans[0].floorId,
               )}
@@ -396,21 +486,45 @@ function App() {
                 {level.label} · {level.order === 5 ? "North + West" : "North"}
               </p>
               <div className="spots">
-                {available.map((p) => (
-                  <button
-                    key={p.placeId}
-                    data-place={p.placeId}
-                    onClick={() => pick(p.placeId)}
-                  >
-                    <MapPin size={19} />
-                    <span>
-                      {p.label}
-                      <small>{p.markerLabel}</small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
+                {available
+                  .filter((p) => p.status === "reference")
+                  .map((p) => (
+                    <button
+                      key={p.placeId}
+                      data-place={p.placeId}
+                      onClick={() => pick(p.placeId)}
+                    >
+                      <MapPin size={19} />
+                      <span>
+                        {p.label}
+                        <small>{p.markerLabel}</small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  ))}
               </div>
+              {restricted.map((p) => (
+                <div className="accessNote" key={p.placeId}>
+                  <LockKeyhole size={18} aria-hidden="true" />
+                  <div>
+                    <strong>
+                      {p.markerLabel} · {p.label}
+                    </strong>
+                    <span>Restricted</span>
+                    <p>
+                      Graduate students and approved undergraduates only.
+                      Check-ins are closed for this room.
+                    </p>
+                    <a
+                      href="https://library.shanghai.nyu.edu/scholars-space-policy"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Library access policy ↗
+                    </a>
+                  </div>
+                </div>
+              ))}
               <p className="hint">Demo map · Locations pending verification.</p>
             </>
           ) : view === "form" && place ? (
