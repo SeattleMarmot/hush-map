@@ -315,13 +315,19 @@ test("offline overlays match every local sheet, preserve labels and support zoom
         ).floors[f.floorId]
       : undefined;
     const shown = page.locator("[data-room]");
-    const approved = [...(use?.candidates ?? []), ...(use?.restricted ?? [])];
-    if (use?.reviewOnly) {
-      await expect(page.locator(".meetingList button")).toHaveCount(
-        use.candidates?.length ?? 0,
+    const approved = [...(use?.meetingRooms ?? []), ...(use?.restricted ?? [])];
+    if (use?.meetingRooms?.length) {
+      await expect(page.locator(".meetingList button")).toHaveText(
+        use.meetingRooms,
       );
-      await expect(page.locator("polygon[data-candidate]")).toHaveCount(
-        use.candidates?.length ?? 0,
+      await expect(page.locator('[data-symbol="meeting"]')).toHaveCount(
+        use.meetingRooms.length,
+      );
+      await expect(page.locator(".meetingList button")).toHaveCount(
+        use.meetingRooms?.length ?? 0,
+      );
+      await expect(page.locator("polygon[data-meeting]")).toHaveCount(
+        use.meetingRooms?.length ?? 0,
       );
     }
     for (const kind of ["lift", "stairs", "wc"]) {

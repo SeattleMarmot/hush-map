@@ -13,7 +13,7 @@ export function remaining(
   ids = priorities[current.mapRevision] ?? [],
 ) {
   return spots
-    .filter((p) => p.status !== "pending" && !saved.has(p.placeId))
+    .filter((p) => p.status === "reference" && !saved.has(p.placeId))
     .sort(
       (a, b) =>
         Number(ids.includes(b.placeId)) - Number(ids.includes(a.placeId)) ||

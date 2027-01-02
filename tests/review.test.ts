@@ -17,7 +17,7 @@ test("team priorities come first but never suggest pending areas or completed sp
     "n505",
   ]);
   expect(result[0].placeId).toBe("n6-f");
-  expect(result).toHaveLength(6);
+  expect(result).toHaveLength(5);
   expect(result.slice(1, 4).every((p) => p.floorId === "library-5")).toBe(true);
   expect(
     remaining(lib.catalog, new Set(lib.spots.map((p) => p.placeId)), current),
@@ -63,7 +63,7 @@ test("standalone demo feedback rejects identifiers and bad context, retries once
 test("area proposals are reversible, revision-scoped and never relabel observations", () => {
   const db = openStore(":memory:");
   const change = {
-    id: "pending-n5-04",
+    id: lib.zones[1].cells.find((c) => c.status === "pending")!.placeId,
     revision,
     floor: "library-5",
     action: "merge",

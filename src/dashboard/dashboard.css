@@ -1,0 +1,996 @@
+.dash {
+  --purple: #5b3bcf;
+  --ink: #201e37;
+  --sub: #635f79;
+  --edge: #e3e1ed;
+  color: var(--ink);
+  background: #f6f6fb;
+  min-height: 100dvh;
+}
+.dashTop,
+.wordmark,
+.whereCampus,
+.dashTopRight,
+.shareVisit,
+.mapTop,
+.placeSearch,
+.mapFoot,
+.mapKey,
+.mapKey span,
+.indexTitle,
+.rankTitle,
+.rankCopy small,
+.modeNote,
+.modeNote label,
+.mapFocus,
+.purpose,
+.rankRow,
+.sourceSwitch {
+  display: flex;
+  align-items: center;
+}
+.dashTop {
+  height: 72px;
+  background: white;
+  border-bottom: 1px solid var(--edge);
+  padding: 0 clamp(18px, 3vw, 52px);
+  gap: 22px;
+}
+.wordmark {
+  gap: 10px;
+  font-size: 27px;
+  font-weight: 825;
+  letter-spacing: -1.35px;
+}
+.whereCampus {
+  gap: 7px;
+  border-left: 1px solid var(--edge);
+  padding-left: 20px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashTopRight {
+  margin-left: auto;
+  gap: 20px;
+}
+.shareVisit,
+.atSpot,
+.returnMap {
+  color: white;
+  background: var(--purple);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 680;
+  padding: 0 17px;
+  border-radius: 12px;
+  gap: 7px;
+  min-height: 44px;
+}
+.shareVisit:hover,
+.atSpot:hover {
+  background: #4828b3;
+}
+.returnMap {
+  margin-bottom: 16px;
+  background: #efecff;
+  color: #5434c3;
+}
+.testTag {
+  font-size: 13px;
+  color: var(--sub);
+}
+.dashGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(354px, 29vw, 420px);
+  margin: auto;
+  gap: 18px;
+  padding: 22px clamp(16px, 2.2vw, 40px) 24px;
+  height: calc(100dvh - 72px);
+  min-height: 720px;
+  max-width: 1980px;
+}
+.mapDesk,
+.indexDesk {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 4px 18px #25224406;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.mapDesk {
+  background:
+    radial-gradient(#d9d9e9 0.85px, transparent 1px) 0 0/19px 19px,
+    linear-gradient(126deg, #fafbff, #efeefa);
+}
+.mapTop {
+  padding: 18px 20px 6px;
+  gap: 12px;
+  justify-content: space-between;
+  z-index: 6;
+}
+.placeSearch,
+.stackSwitch,
+.floorRail,
+.mapFocus,
+.dashBoard .zoom {
+  background: white;
+  box-shadow:
+    0 3px 11px #281b660d,
+    0 1px 3px #281b660a;
+  border: 1px solid #e0dfed;
+  border-radius: 14px;
+}
+.placeSearch {
+  position: relative;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 15px;
+  color: var(--sub);
+  width: min(315px, 68%);
+}
+.placeSearch:focus-within {
+  outline: 2px solid #9077e8;
+}
+.placeSearch input {
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  background: none;
+  width: 100%;
+  min-width: 0;
+}
+.placeSearch input::placeholder {
+  color: #777288;
+}
+.searchList {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  max-height: min(47dvh, 400px);
+  overflow-y: auto;
+  padding: 7px;
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 13px 40px #34275521;
+}
+.searchList button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 7px;
+  gap: 12px;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.searchList button b {
+  color: var(--purple);
+  background: #f4f2ff;
+  padding: 7px;
+  min-width: 34px;
+  text-align: center;
+  border-radius: 8px;
+}
+.searchList small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 480;
+  display: block;
+}
+.searchList p {
+  padding: 15px;
+}
+.stackSwitch {
+  height: 46px;
+  gap: 8px;
+  padding: 0 16px;
+}
+.stackSwitch[aria-pressed="true"] {
+  background: #ede9ff;
+  color: var(--purple);
+}
+.mapBody {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  margin: 7px 19px 0;
+}
+.floorRail {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  flex-shrink: 0;
+  z-index: 3;
+}
+.floorRail button {
+  height: clamp(39px, 5.1dvh, 49px);
+  width: 43px;
+  border-radius: 10px;
+  font-weight: 680;
+  color: #56506c;
+}
+.floorRail button:hover,
+.stackSwitch:hover,
+.searchList button:hover,
+.rankRow:hover {
+  background: #f4f2ff;
+}
+.floorRail button[aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+  box-shadow: 0 2px 6px #452aab26;
+}
+.dashBoard,
+.floorStack {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+.dashBoard .surveyPane {
+  inset: 0 22px 32px 10px;
+}
+.dashBoard .surveySheet > svg {
+  filter: drop-shadow(0 8px 4px #68649915) drop-shadow(0 3px 0 #b4b7d1);
+}
+.dashBoard
+  [data-space="room"]:not([data-muted], [data-meeting], [data-restricted]) {
+  fill: #eeeef8;
+  stroke: #b6b9cf;
+}
+.dashBoard [data-frame] {
+  stroke: #817e9d;
+}
+.dashBoard .quadLabel {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(25px, 2.8vw, 47px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-align: center;
+  color: #635d82;
+  pointer-events: none;
+}
+.quadLabel small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  font-weight: 620;
+}
+.dashBoard [data-overview="false"] .quadLabel,
+.dashBoard:has([data-pin][aria-pressed="true"]) .quadLabel {
+  display: none;
+}
+.dashBoard .mapActions {
+  top: calc(100% - 16px);
+  right: 0;
+  z-index: 2;
+}
+.dashBoard .north {
+  position: absolute;
+  right: 7px;
+  top: 15px;
+  display: grid;
+  justify-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #736b99;
+  pointer-events: none;
+}
+.mapFoot {
+  min-height: 70px;
+  gap: 16px;
+  padding: 5px 190px 5px 23px;
+  font-size: 13px;
+  color: #504971;
+  font-weight: 620;
+  flex-wrap: wrap;
+}
+.mapFoot button {
+  color: var(--purple);
+  min-height: 40px;
+  font-size: 13px;
+  gap: 2px;
+}
+.mapKey {
+  gap: 12px;
+  font-size: 12px;
+  color: var(--sub);
+  flex-wrap: wrap;
+}
+.mapKey span {
+  gap: 5px;
+}
+.mapKey b {
+  background: #2554a0;
+  padding: 0 3px;
+  color: white;
+  border-radius: 3px;
+}
+.rankPin {
+  position: absolute;
+  width: 35px;
+  height: 35px;
+  background: #6043d3;
+  color: white;
+  box-shadow:
+    0 0 0 5px #6b45f124,
+    0 3px 7px #30198936;
+  border: 2.5px solid white;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 760;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.rankPin:before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.rankPin span {
+  position: absolute;
+  top: calc(100% + 5px);
+  border-radius: 7px;
+  background: white;
+  padding: 4px 8px;
+  color: #392782;
+  box-shadow: 0 2px 5px #2814641a;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rankPin:hover,
+.rankPin[aria-pressed="true"] {
+  background: #24175a;
+  box-shadow:
+    0 0 0 6px #906ff355,
+    0 0 0 15px #9268ff30;
+  z-index: 3;
+}
+.rankPin[aria-pressed="true"] span {
+  background: #25175d;
+  color: #fff;
+}
+.mapFocus {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  padding: 12px 10px 12px 17px;
+  gap: 15px;
+  z-index: 4;
+}
+.mapFocus small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.atSpot {
+  white-space: nowrap;
+  padding: 0 13px;
+}
+.closeFocus {
+  min-width: 30px;
+  height: 40px;
+}
+.floorStack svg {
+  height: 100%;
+  width: 100%;
+  position: absolute;
+  inset: 0;
+}
+.floorStack g {
+  color: #767193;
+  fill: #fdfcff;
+  cursor: pointer;
+}
+.floorStack g:is([data-active="true"], :hover, :focus-visible) {
+  color: #5438cb;
+  fill: #c7b6ff;
+  outline: none;
+}
+.indexDesk {
+  overflow: hidden;
+}
+.indexHead {
+  padding: 24px 22px 14px;
+}
+.indexTitle {
+  justify-content: space-between;
+}
+.indexTitle h1 {
+  font-size: 29px;
+  font-weight: 780;
+  letter-spacing: -1.25px;
+}
+.indexTitle button {
+  width: 38px;
+  height: 38px;
+  color: #77748e;
+}
+.indexHead > p {
+  font-size: 14px;
+  margin: 3px 0 18px;
+}
+.indexHead p span {
+  margin: 0 3px;
+}
+.explainFit {
+  font-size: 13px;
+  line-height: 1.55;
+  background: #f4f3fe;
+  color: #484066;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.purpose {
+  position: relative;
+  color: var(--purple);
+}
+.purpose svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.purpose svg:last-child {
+  left: auto;
+  right: 14px;
+}
+.purpose select {
+  width: 100%;
+  appearance: none;
+  font-size: 16px;
+  font-weight: 680;
+  padding: 12px 42px;
+  border: 1px solid #d6cff6;
+  border-radius: 12px;
+  color: #3f3079;
+  background: #faf9ff;
+  cursor: pointer;
+}
+.sourceSwitch {
+  gap: 4px;
+  padding: 4px;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #f4f4f9;
+}
+.sourceSwitch button {
+  flex: 1;
+  min-height: 38px;
+  color: var(--sub);
+  font-size: 13px;
+  border-radius: 9px;
+}
+.sourceSwitch button[aria-pressed="true"] {
+  background: white;
+  color: #5433c3;
+  box-shadow: 0 1px 4px #29234c19;
+}
+.rankTitle {
+  padding: 6px 23px 11px;
+  text-transform: uppercase;
+  justify-content: space-between;
+  color: #706b84;
+  font-size: 11px;
+  font-weight: 770;
+  letter-spacing: 1.1px;
+}
+.rankList {
+  overflow: auto;
+  flex: 1;
+  min-height: 125px;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: #dad7e9 transparent;
+}
+.rankRow {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  text-align: left;
+  gap: 13px;
+  padding: 17px 21px;
+  border-top: 1px solid #ecebf3;
+}
+.rankRow[aria-pressed="true"] {
+  background: #f1eeff;
+  box-shadow: inset 4px 0 #6141d8;
+}
+.rankRow:focus-visible {
+  outline-offset: -3px;
+}
+.rankNumber {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  background: #efebff;
+  color: var(--purple);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.rankRow[aria-pressed="true"] .rankNumber {
+  background: var(--purple);
+  color: white;
+}
+.rankCopy {
+  flex: 1;
+  min-width: 0;
+}
+.rankCopy strong {
+  display: block;
+  letter-spacing: -0.35px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.rankCopy small {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 490;
+  gap: 5px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.rankCopy svg:nth-of-type(2) {
+  margin-left: 4px;
+}
+.rankCopy em {
+  font-style: normal;
+  color: #6346b9;
+  font-size: 11px;
+  font-weight: 680;
+  background: #f0ecff;
+  padding: 2px 6px;
+  border-radius: 5px;
+  margin-left: 2px;
+}
+.rankCopy em[data-now="true"] {
+  color: #12684d;
+  background: #e2f7ef;
+}
+.rankValue {
+  font-weight: 780;
+  color: #583bc3;
+  letter-spacing: -1.1px;
+  font-size: 22px;
+}
+.rankValue small {
+  color: inherit;
+  font-size: 13px;
+  letter-spacing: 0;
+  margin-left: 1px;
+}
+.rankEmpty {
+  text-align: center;
+  padding: 24px;
+  background: #faf9ff;
+  margin: 0 19px;
+  border-radius: 14px;
+}
+.rankEmpty h2 {
+  font-size: 18px;
+  margin: 6px 0;
+}
+.rankEmpty svg {
+  color: var(--purple);
+}
+.rankEmpty p,
+.rankEmpty button {
+  font-size: 14px;
+}
+.rankEmpty button {
+  color: var(--purple);
+  min-height: 45px;
+}
+.modeNote {
+  min-height: 54px;
+  padding: 0 22px;
+  justify-content: space-between;
+  color: var(--sub);
+  font-size: 12px;
+  gap: 10px;
+  border-top: 1px solid var(--edge);
+}
+.modeNote label {
+  position: relative;
+  gap: 7px;
+  font-weight: 690;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 44px;
+}
+.modeNote input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.modeNote .box {
+  width: 16px;
+  height: 16px;
+  color: white;
+  display: grid;
+  place-items: center;
+  border: 1px solid #b6b1ca;
+  border-radius: 4px;
+}
+.modeNote input:checked + .box {
+  background: var(--purple);
+  border-color: var(--purple);
+}
+.modeNote input:focus-visible + .box {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+@media (max-width: 1150px) {
+  .mapFoot {
+    gap: 5px 12px;
+  }
+  .rankPin span {
+    font-size: 11px;
+  }
+  .mapKey {
+    gap: 8px;
+  }
+  .mapBody {
+    margin: 7px 12px 0;
+  }
+  .mapFoot {
+    padding-left: 16px;
+  }
+}
+@media (max-width: 980px) {
+  .dashBoard [data-overview="true"] .rankPin:not([aria-pressed="true"]) span {
+    display: none;
+  }
+  .mapFoot {
+    padding-right: 178px;
+  }
+  .mapFoot > span {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .dashTop {
+    height: 62px;
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .dashTopRight {
+    gap: 10px;
+  }
+  .wordmark {
+    font-size: 22px;
+    gap: 6px;
+  }
+  .wordmark img {
+    width: 32px;
+    height: 32px;
+  }
+  .whereCampus {
+    font-size: 12px;
+    gap: 4px;
+    padding-left: 10px;
+  }
+  .testTag {
+    display: none;
+  }
+  .shareVisit {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .dashGrid {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: auto;
+    padding: 10px 10px 24px;
+    gap: 12px;
+  }
+  .mapDesk,
+  .indexDesk {
+    border-radius: 18px;
+  }
+  .mapTop {
+    padding: 10px;
+    gap: 8px;
+  }
+  .placeSearch {
+    width: auto;
+    flex: 1;
+    padding: 0 11px;
+    min-height: 42px;
+  }
+  .placeSearch input {
+    font-size: 16px;
+  }
+  .stackSwitch {
+    padding: 0 11px;
+    height: 42px;
+    font-size: 13px;
+  }
+  .mapBody {
+    height: clamp(300px, 49dvh, 520px);
+    display: block;
+    flex: unset;
+    margin: 4px 8px 0;
+  }
+  .floorRail {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    gap: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 1px;
+  }
+  .floorRail button {
+    width: 9%;
+    font-size: 13px;
+    height: 36px;
+    border-radius: 8px;
+  }
+  .dashBoard,
+  .floorStack {
+    height: calc(100% - 38px);
+  }
+  .dashBoard .surveyPane {
+    inset: 8px 0;
+  }
+  .rankPin {
+    height: 27px;
+    width: 27px;
+    font-size: 13px;
+    border-width: 2px;
+  }
+  .dashBoard .north {
+    right: 3px;
+    top: 7px;
+  }
+  .mapFoot {
+    min-height: 58px;
+    padding: 2px 142px 4px 11px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .mapFoot button {
+    min-height: 28px;
+    font-size: 12px;
+  }
+  .dashBoard .mapActions {
+    top: calc(100% + 5px);
+  }
+  .dashBoard .zoom button {
+    min-width: 37px;
+    min-height: 40px;
+  }
+  .dashBoard .zoom button:nth-child(2) {
+    min-width: 54px;
+  }
+  .mapKey {
+    gap: 3px 8px;
+    font-size: 11px;
+  }
+  .mapKey span {
+    gap: 3px;
+  }
+  .mapFocus {
+    bottom: 5px;
+    gap: 6px;
+    padding: 8px 6px 8px 10px;
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .mapFocus small {
+    font-size: 11px;
+  }
+  .atSpot {
+    font-size: 12px;
+    min-height: 38px;
+    gap: 2px;
+    padding: 0 9px;
+  }
+  .indexHead {
+    padding: 16px 16px 9px;
+  }
+  .indexTitle h1 {
+    font-size: 25px;
+  }
+  .indexHead > p {
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+  .sourceSwitch {
+    margin-top: 8px;
+  }
+  .rankRow {
+    padding: 14px 18px;
+  }
+  .indexDesk .rankList {
+    overflow: visible;
+    min-height: 0;
+  }
+  .indexDesk .modeNote {
+    order: -1;
+    min-height: 38px;
+    padding: 0 16px;
+    border-top: none;
+    border-bottom: 1px solid var(--edge);
+  }
+  .indexDesk .modeNote label {
+    min-height: 37px;
+  }
+}
+@media (max-width: 375px) {
+  .whereCampus {
+    display: none;
+  }
+  .floorRail button {
+    font-size: 12px;
+  }
+  .rankRow {
+    padding: 14px 11px;
+    gap: 8px;
+  }
+  .rankNumber {
+    min-width: 24px;
+  }
+  .stackSwitch span {
+    display: none;
+  }
+  .mapKey {
+    font-size: 10px;
+  }
+  .shareVisit {
+    min-height: 38px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mapFocus {
+    animation: enterPin 0.2s ease-out;
+  }
+  @keyframes enterPin {
+    from {
+      opacity: 0;
+      bottom: 20px;
+    }
+  }
+}
+.dash .dashTop {
+  position: relative;
+  z-index: 7;
+}
+.dash .indexDesk {
+  width: auto;
+  padding: 0;
+}
+.dash .rankCopy small {
+  line-height: 1.3;
+}
+.dash .rankCopy small:nth-of-type(3) {
+  font-size: 11.5px;
+  color: #69667b;
+}
+.dash .rankRow {
+  padding-block: 14px;
+}
+.dash .mapFoot {
+  position: relative;
+  pointer-events: none;
+}
+.dash .mapFoot button {
+  pointer-events: auto;
+}
+.dash .mapKey:empty {
+  display: none;
+}
+.dash .mapDesk {
+  scroll-margin-top: 6px;
+}
+.dash .mapFocus {
+  box-shadow:
+    0 8px 25px #25136026,
+    0 1px 3px #2112540d;
+}
+.dash .indexHead:has(.explainFit) {
+  max-height: 50%;
+  overflow: auto;
+}
+.dash .rankPin:focus-visible {
+  outline-offset: 5px;
+}
+@media (max-width: 820px) {
+  .dash .indexDesk .rankList {
+    flex: 0 0 auto;
+  }
+  .dash .mapBody {
+    height: clamp(288px, 44dvh, 490px);
+  }
+  .dash .mapFoot {
+    padding-right: 150px;
+    margin: 0;
+    min-height: 60px;
+  }
+  .dash .mapFoot button {
+    min-height: 25px;
+  }
+  .dash .mapKey {
+    gap: 4px 7px;
+    line-height: 1.1;
+  }
+  .dash .indexHead {
+    max-height: none;
+  }
+  .dash .rankRow {
+    padding-block: 13px;
+  }
+  .dashBoard .mapActions {
+    top: calc(100% + 9px);
+  }
+}
+
+.dash .mobileBest {
+  display: none;
+}
+@media (max-width: 820px) {
+  .dash .mobileBest {
+    display: flex;
+    width: 100%;
+    min-height: 46px;
+    justify-content: start;
+    padding: 8px 16px;
+    background: #f0edff;
+    color: #4c30b9;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .mobileBest span {
+    font-size: 11px;
+    color: #5c4b8c;
+  }
+  .mobileBest strong {
+    margin-left: auto;
+  }
+  .mobileBest b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .dash .mapFoot {
+    padding: 4px 148px 4px 12px;
+  }
+  .dash .mapKey {
+    row-gap: 5px;
+  }
+  .dash .mapFoot:has(.mapKey b) {
+    min-height: 75px;
+  }
+  .dash .mapFoot:has(.mapKey b) .mapKey {
+    max-width: 154px;
+  }
+}

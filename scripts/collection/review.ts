@@ -26,6 +26,9 @@ export function reviewStore(
   library: ReturnType<typeof libraryData>,
 ) {
   db.exec(`
+ CREATE TABLE IF NOT EXISTS approvals(
+ request_id TEXT PRIMARY KEY REFERENCES observations(request_id) ON DELETE CASCADE
+ ) STRICT;
  CREATE TABLE IF NOT EXISTS feedback(
  id TEXT PRIMARY KEY,revision TEXT NOT NULL REFERENCES revisions,placeId TEXT,topic TEXT NOT NULL,
  message TEXT NOT NULL,created TEXT NOT NULL,resolved INTEGER NOT NULL DEFAULT 0
@@ -80,10 +83,10 @@ export function reviewStore(
         ? 204
         : 404;
     const match = db.prepare(
-      "SELECT verification_status FROM places WHERE place_id=? AND floor_id=? AND map_revision=?",
+      "SELECT verification_status, wing FROM places WHERE place_id=? AND floor_id=? AND map_revision=?",
     );
     const place = match.get(r.id, r.floor, r.revision);
-    if (!place) return 422;
+    if (!place || place.verification_status === "restricted") return 422;
     if (r.action === "merge") {
       if (
         place.verification_status !== "pending" ||
@@ -92,8 +95,26 @@ export function reviewStore(
       )
         return 422;
       const target = match.get(r.target, r.floor, r.revision);
-      if (!target || target.verification_status === "pending") return 422;
+      if (
+        !target ||
+        target.verification_status !== "reference" ||
+        (!!place.wing && place.wing !== target.wing)
+      )
+        return 422;
     } else if (r.target !== null) return 422;
+    // A decision covers existing rows only. The next submission needs a fresh review.
+    const key = [r.id, r.floor, r.revision];
+    db.prepare(
+      "DELETE FROM approvals WHERE request_id IN (SELECT request_id FROM observations WHERE place_id=? AND floor_id=? AND map_revision=?)",
+    ).run(...key);
+    if (
+      (r.action === "keep" && place.verification_status === "reference") ||
+      r.action === "merge"
+    ) {
+      db.prepare(
+        "INSERT INTO approvals SELECT request_id FROM observations WHERE place_id=? AND floor_id=? AND map_revision=? AND short_repeat=0 AND request_id NOT IN (SELECT request_id FROM reviews)",
+      ).run(...key);
+    }
     db.prepare(
       "INSERT INTO area_history(id,revision,floor,action,target,at) VALUES(?,?,?,?,?,?)",
     ).run(r.id, r.revision, r.floor, r.action, r.target, at);
@@ -177,7 +198,21 @@ export function queue(s: Snapshot) {
         a.floor === p.floor_id &&
         a.revision === p.map_revision,
     );
-    return { ...p, count: rows.length, issues, actions };
+    const pendingReview = rows.filter(
+      (r) => !r.approved && r.status === "included",
+    ).length;
+    const totals = grouped[i].cells
+      .filter((c) => c.total)
+      .map((c) =>
+        [
+          c.type === "live" ? "Now" : "Typical",
+          c.period,
+          c.total + " 条",
+          "噪声中位数 " + (c.noise.median ?? "—"),
+          "拥挤等级中位数 " + (c.crowd.median ?? "—"),
+        ].join(" · "),
+      );
+    return { ...p, count: rows.length, pendingReview, totals, issues, actions };
   });
   return { areas, tickets: s.tickets, asOf: s.asOf };
 }

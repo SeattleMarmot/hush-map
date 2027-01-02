@@ -699,7 +699,7 @@ footer {
 .readout button {
   padding: 0;
 }
-.plan[data-overview="true"] [data-room]:not([data-candidate]) {
+.plan[data-overview="true"] [data-room]:not([data-meeting]) {
   opacity: 0;
 }
 .plan[data-zoom="1"] [data-space] {
@@ -826,7 +826,7 @@ body:has(dialog[open]) {
   .plan[data-zoom="1"] [data-space] {
     stroke-width: 0.55;
   }
-  .plan[data-small="true"] [data-room]:not([data-candidate]) {
+  .plan[data-small="true"] [data-room]:not([data-meeting]) {
     opacity: 0;
   }
   .cardinal {
@@ -1051,23 +1051,23 @@ body:has(dialog[open]) {
   transform: scale(var(--facility-scale, 1));
 }
 .plan[data-small="true"] [data-uncertain],
-.plan[data-small="true"] text[data-candidate] {
+.plan[data-small="true"] text[data-meeting] {
   opacity: 0;
 }
-.plan [data-space][data-candidate] {
+.plan [data-space][data-meeting] {
   stroke-width: 1.45;
 }
 .plan [data-space][data-muted] {
   stroke-width: 0.7;
 }
-.candKey,
+.meetingKey,
 .restKey {
   display: inline-block;
   border-radius: 4px;
   width: 22px;
   height: 17px;
-  background: #ffe0a3;
-  border: 1.5px dashed #995c0e;
+  background: #2452a3;
+  border: 1.5px solid #2452a3;
 }
 .restKey {
   background: #d7dbe3;
@@ -1095,12 +1095,28 @@ body:has(dialog[open]) {
 }
 .meetingList button {
   font-size: 14px;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 9px;
-  border: 1px dashed #cb9344;
-  background: #fff6e6;
-  color: #754405;
+  border: 1px solid #a4bfec;
+  background: #eef5ff;
+  color: #1c4489;
 }
 .meetingList button:hover {
-  background: #ffe0a3;
+  background: #d6e7ff;
+}
+
+.meetingKey {
+  color: white;
+  font:
+    800 12px/1 Arial,
+    sans-serif;
+  display: inline-grid;
+  place-items: center;
+}
+.plan[data-small="false"] [data-symbol="meeting"] {
+  display: none;
+}
+.plan [data-meeting],
+.plan [data-symbol="meeting"] {
+  cursor: pointer;
 }

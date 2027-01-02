@@ -223,15 +223,21 @@ function Atlas() {
         </section>
         <aside>
           {details && show && <Legend data={details} />}
-          {details?.use?.candidates && show && (
+          {!!details?.use?.meetingRooms?.length && show && (
             <div className="meetingList">
-              <h2>疑似会议室 · {details.use.candidates.length} 间</h2>
-              <p>点房号定位。用途和开放情况待现场确认，暂不开放填报。</p>
+              <h2>会议室 · {details.use.meetingRooms.length} 间</h2>
+              <p>点击房号定位。会议室用途已确认，学生使用权限待核实。</p>
               <div>
-                {details.use.candidates.map((label) => {
+                {details.use.meetingRooms.map((label) => {
                   const i = details.items.findIndex((x) => x.label === label);
                   return (
-                    <button key={label} onClick={() => setLocate({ index: i })}>
+                    <button
+                      key={label}
+                      onClick={() => {
+                        setFocus("all");
+                        setLocate({ index: i });
+                      }}
+                    >
                       {label}
                     </button>
                   );
@@ -265,7 +271,7 @@ function Atlas() {
                 {show && details ? (
                   <p>
                     {details.use?.reviewOnly
-                      ? "灰色区域暂不开放填报，虚线标出待核对的房间。"
+                      ? "本层仅供查看。M 标出已确认的会议室，放大可查看房号。"
                       : "底色不代表公共开放。房号可放大查看，问号需核实。"}
                     {!details.items.some((i) => i.kind === "wc") &&
                       "本层卫生间位置尚待核实。"}

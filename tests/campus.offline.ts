@@ -143,15 +143,24 @@ test("all floors, facility badges, two-way touch and trackpad zoom", async ({
     await expect(pane).toHaveAttribute("data-zoom", "1");
   }
 });
-test("upper floors stay read only, all provisional numbers locate, restrictions block entry", async ({
+test("upper floors stay read only, all confirmed meeting rooms locate, restrictions block entry", async ({
   page: p,
 }) => {
   const upper = pack.sheets.slice(-3);
   for (const s of upper) {
     await btn(p, s.label).click();
     await expect(btn(p, "Add a pin")).toHaveCount(0);
-    const names = s.details.use!.candidates!;
+    const names = s.details.use!.meetingRooms!;
     expect(names.length).toBeGreaterThan(0);
+    await expect(p.locator(".meetings button")).toHaveText(names);
+    await expect(p.locator("polygon[data-meeting]")).toHaveCount(names.length);
+    await expect(p.locator('[data-symbol="meeting"]')).toHaveCount(
+      names.length,
+    );
+    await expect(p.locator('[data-symbol="meeting"]').first()).toBeVisible();
+    await expect(p.locator(".meetingInfo")).toContainText(
+      "Student access has not been verified",
+    );
     expect((await p.locator("[data-room]").allTextContents()).sort()).toEqual(
       [...names].sort(),
     );
@@ -168,6 +177,10 @@ test("upper floors stay read only, all provisional numbers locate, restrictions 
       );
       await expect(p.locator('[data-room="' + name + '"]')).toBeInViewport();
       await expect(p.locator("form")).toHaveCount(0);
+      await expect(p.locator(".mapHelp")).toContainText(
+        name + " · Meeting room",
+      );
+      await expect(btn(p, name)).toHaveAttribute("aria-pressed", "true");
     }
   }
   await btn(p, "6F").click();
@@ -220,8 +233,13 @@ test("all pilot pins work at both scales and stay centred during check-in", asyn
   }
 });
 async function submit(p: Page, repeat = false) {
-  if (repeat) await p.locator(".slot label").first().click();
-  else await p.locator(".visit label").first().click();
+  if (repeat) {
+    for (const field of ["day", "slot", "recency"])
+      await p
+        .locator("." + field + " label")
+        .first()
+        .click();
+  } else await p.locator(".visit label").first().click();
   await p.locator(".noise label").nth(1).click();
   await p.locator(".crowd label").nth(1).click();
   await btn(p, "Submit demo").click();
@@ -372,4 +390,45 @@ test("changing a spot returns to the same zoom without moving the other map", as
   await expect(pane).toHaveAttribute("data-zoom", "2");
   await btn(p, "Fit map").click();
   await expect(pane).toHaveAttribute("data-zoom", "1");
+});
+
+test("a confirmed room outside the library opens its full floor but never a form", async ({
+  page: p,
+}) => {
+  const floor = pilots.find((s) => s.details.use?.meetingRooms?.length)!;
+  const name = floor.details.use!.meetingRooms![0];
+  await btn(p, floor.label).click();
+  await expect(p.locator(".campusViewport")).toHaveAttribute(
+    "data-crop",
+    "true",
+  );
+  await expect(p.locator("polygon[data-meeting]")).toHaveCount(0);
+  await btn(p, "Add a pin").click();
+  await btn(p, name).click();
+  await expect(p.locator(".campusViewport")).toHaveAttribute(
+    "data-crop",
+    "false",
+  );
+  await expect(p.locator(".mapHelp")).toContainText(name);
+  await expect(p.locator('[data-room="' + name + '"]')).toBeInViewport();
+  await expect(btn(p, "Add a pin")).toHaveAttribute("aria-pressed", "false");
+  await expect(p.locator("form")).toHaveCount(0);
+  await btn(p, "Fit map").click();
+  await expect(p.locator(".surveyPane")).toHaveAttribute("data-zoom", "1");
+  await expect(btn(p, name)).toHaveAttribute("aria-pressed", "false");
+  await btn(p, "Add a pin").click();
+  await p.locator('[data-symbol="meeting"] rect').click();
+  await expect(p.locator(".mapHelp")).toContainText(name);
+  await expect(btn(p, "Use area")).toHaveCount(0);
+  await expect(p.locator("form")).toHaveCount(0);
+  await btn(p, "Library").click();
+  await expect(p.locator(".campusViewport")).toHaveAttribute(
+    "data-crop",
+    "true",
+  );
+  await expect(p.locator(".surveyPin")).toHaveCount(
+    Object.keys(floor.details.use!.anchors!).length,
+  );
+  await fit(p);
+  expect(await p.evaluate(() => localStorage.length)).toBe(0);
 });

@@ -1,10 +1,12 @@
+import { Dashboard, type Preferences } from "../dashboard/Dashboard";
 import { CampusMap, AreaList, FloorMenu, FloorTabs } from "./CampusSurvey";
 import { FeedbackButton } from "./FeedbackButton";
 import { remaining } from "./followup";
 import { createRoot } from "react-dom/client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Check,
+  LockKeyhole,
   ChevronRight,
   ArrowLeft,
   Download,
@@ -15,7 +17,7 @@ import {
 import { Model } from "../features/campus/Model";
 import { Compass } from "../features/campus/Compass";
 import { DetailMap } from "./DetailMap";
-import { anchors } from "../features/summary/Noise";
+
 import { crowds } from "../domain/validation";
 import { libraryData, periods, type Answers, type Slot } from "./data";
 import "@fontsource-variable/dm-sans/wght.css";
@@ -24,7 +26,7 @@ import "./library.css";
 
 import { offlineAdapter, serviceAdapter, RejectedEntry } from "./adapter";
 const central = import.meta.env.CENTRAL;
-const full = central ? undefined : window.hushOffline?.localMap;
+const full = window.hushOffline?.localMap;
 const library = libraryData(window.hushOffline?.campus, full);
 const adapter = central ? serviceAdapter() : offlineAdapter(library);
 type Spot = (typeof library.catalog)[number];
@@ -34,14 +36,31 @@ const times: Record<Slot, string> = {
   afternoon: "14–18",
   evening: "18–05",
 };
+const soundScale = [
+  [1, "Very quiet", "Just pages turning or keys tapping"],
+  [2, "Quiet", "An occasional whisper"],
+  [3, "Soft talk", "One quiet conversation nearby"],
+  [4, "Loud", "Several groups talking at once"],
+  [5, "Very loud", "Raised voices across the room"],
+  [null, "Not sure"],
+] as const;
+const crowdHints: Record<(typeof crowds)[number], string> = {
+  Empty: "No one else here",
+  "Some people": "Less than half the seats in use",
+  Busy: "50–89% of seats in use",
+  Full: "90% or more in use",
+};
+
 function Options<T extends string | number | null>({
   title,
   name,
+  optional = false,
   values,
   value,
   onSelect,
 }: {
   title: string;
+  optional?: boolean;
   name: string;
   values: readonly (readonly [T, string, string?])[];
   value: T | undefined;
@@ -49,13 +68,17 @@ function Options<T extends string | number | null>({
 }) {
   return (
     <fieldset className={"options " + name}>
-      <legend>{title}</legend>
+      <legend>
+        {title}
+        {optional && <small>Optional</small>}
+      </legend>
       <div>
         {values.map(([id, label, hint]) => (
           <label key={String(id)} className={id === null ? "unsure" : ""}>
             <input
               type="radio"
               name={name}
+              value={id ?? "unsure"}
               checked={value === id}
               onChange={() => onSelect(id)}
             />
@@ -84,7 +107,8 @@ function CheckIn({
   const [fields, set] = useState<Partial<Answers>>(
     anotherTime ? { reportType: "typical" } : {},
   );
-  const { reportType, timeBlock, noiseLevel, crowd } = fields;
+  const { reportType, timeBlock, dayType, recency, seats, noiseLevel, crowd } =
+    fields;
   const [error, fail] = useState("");
   const [sending, setSending] = useState(false);
   const active = useRef(false);
@@ -99,7 +123,7 @@ function CheckIn({
   const empty = noiseLevel === null && crowd === null;
   const ready =
     reportType &&
-    (reportType === "live" || timeBlock) &&
+    (reportType === "live" || (timeBlock && dayType && recency)) &&
     noiseLevel !== undefined &&
     crowd !== undefined &&
     !empty;
@@ -120,6 +144,9 @@ function CheckIn({
             noiseLevel,
             crowd,
             timeBlock,
+            dayType,
+            recency,
+            seats,
           });
           await adapter.submit(pending.current);
           complete(pending.current.reportId);
@@ -155,7 +182,7 @@ function CheckIn({
           <p className="tip">
             {full
               ? "Approximate area · Pending review."
-              : "Demo pin · Grouped with nearby tables, pending review."}
+              : "Pending review · Grouped with nearby tables."}
           </p>
         )}
         <Options
@@ -163,46 +190,110 @@ function CheckIn({
           name="visit"
           values={[
             ["live", "Now", "Here at the moment"],
-            ["typical", "Typical", "Your usual visit"],
+            ["typical", "Typical", "From memory"],
           ]}
           value={reportType}
           onSelect={(v) => change({ reportType: v })}
         />
         {reportType === "typical" && (
-          <Options
-            title="What time of day?"
-            name="slot"
-            values={periods.map((p) => [p, p, times[p]] as const)}
-            value={timeBlock}
-            onSelect={(v) => change({ reportType, timeBlock: v })}
-          />
+          <div className="visitDetails">
+            <p className="tip">
+              Think of one past visit. It won’t count as a live report.
+            </p>
+            <Options
+              title="What kind of day?"
+              name="day"
+              values={
+                [
+                  ["weekday", "Weekday", "Mon–Fri"],
+                  ["weekend", "Weekend", "Sat–Sun"],
+                ] as const
+              }
+              value={dayType}
+              onSelect={(v) =>
+                change({ reportType, dayType: v, timeBlock, recency })
+              }
+            />
+            <Options
+              title="What time of day?"
+              name="slot"
+              values={periods.map((p) => [p, p, times[p]] as const)}
+              value={timeBlock}
+              onSelect={(v) =>
+                change({ reportType, timeBlock: v, dayType, recency })
+              }
+            />
+            <Options
+              title="How long ago?"
+              name="recency"
+              values={
+                [
+                  ["past_7_days", "Past 7 days"],
+                  ["older", "More than 7 days ago"],
+                ] as const
+              }
+              value={recency}
+              onSelect={(v) =>
+                change({ reportType, recency: v, timeBlock, dayType })
+              }
+            />
+          </div>
         )}
         {reportType === "live" && (
-          <p className="tip">Shanghai time is recorded when you submit.</p>
+          <p className="tip">
+            Shanghai date and time are recorded when you submit.
+          </p>
         )}
         <Options
-          title="How noisy is it?"
+          title={
+            reportType === "typical" ? "How noisy was it?" : "How noisy is it?"
+          }
           name="noise"
-          values={[
-            ...anchors.map(
-              ([text], i) =>
-                [
-                  (i + 1) as NonNullable<Answers["noiseLevel"]>,
-                  i === 2 ? "Soft talk" : text,
-                ] as const,
-            ),
-            [null, "Not sure"],
-          ]}
+          values={soundScale}
           value={noiseLevel}
           onSelect={(v) => change({ ...fields, noiseLevel: v })}
         />
         <Options
-          title="How crowded is it?"
+          title={
+            reportType === "typical"
+              ? "How crowded was it?"
+              : "How crowded is it?"
+          }
           name="crowd"
-          values={[...crowds.map((c) => [c, c] as const), [null, "Not sure"]]}
+          values={[
+            ...crowds.map((c) => [c, c, crowdHints[c]] as const),
+            [null, "Not sure"],
+          ]}
           value={crowd}
           onSelect={(v) => change({ ...fields, crowd: v })}
         />
+        <Options
+          title={
+            reportType === "typical"
+              ? "Any free seats then?"
+              : "Any free seats?"
+          }
+          name="seats"
+          optional
+          values={
+            [
+              ["Yes", "Easy to find"],
+              ["Limited", "A few left"],
+              ["No", "None free"],
+            ] as const
+          }
+          value={seats}
+          onSelect={(v) => change({ ...fields, seats: v })}
+        />
+        {seats && (
+          <button
+            type="button"
+            className="clearSeat"
+            onClick={() => change({ ...fields, seats: undefined })}
+          >
+            Clear seat answer
+          </button>
+        )}
         {empty && (
           <p role="status">Choose at least one rating, or try another spot.</p>
         )}
@@ -252,38 +343,62 @@ function Exports() {
   );
 }
 
-function App() {
-  const { campus, levels, spots, catalog, areas } = library;
+function App({
+  initial,
+  onMap,
+}: {
+  initial?: { floorId: string; place?: Spot };
+  onMap?: () => void;
+}) {
+  const { campus, levels, spots, catalog, areas, zones } = library;
   const [preview, hover] = useState<number>();
-  const [level, setLevel] = useState(levels[0]);
+  const [level, setLevel] = useState(
+    levels.find((l) => l.plans[0].floorId === initial?.floorId) ?? levels[0],
+  );
   const [wing, focusWing] = useState<string>();
   const [saved, setSaved] = useState(new Set<string>());
   const [anotherTime, repeat] = useState(false);
   const [expanded, expand] = useState(false);
   const [receipt, setReceipt] = useState("");
-  const [place, select] = useState<Spot>();
+  const [place, select] = useState<Spot | undefined>(initial?.place);
   const [view, show] = useState<"campus" | "pick" | "form" | "thanks" | "done">(
-    adapter.exportCsv && location.hash === "#export" ? "done" : "campus",
+    initial?.place
+      ? "form"
+      : initial
+        ? "pick"
+        : adapter.exportCsv && location.hash === "#export"
+          ? "done"
+          : "campus",
   );
   const panel = useRef<HTMLDivElement>(null);
   const [locate, setLocate] = useState<{ index: number }>();
   const [adding, add] = useState(false);
+  const [libraryView, showLibrary] = useState(true);
   const sheet = full?.sheets.find((s) => s.floorId === level.plans[0].floorId);
   const [prior, remember] = useState(() => {
     try {
-      return new Set(full ? library.stored().map((row) => row.placeId) : []);
+      return new Set(
+        full && !central ? library.stored().map((row) => row.placeId) : [],
+      );
     } catch {
       return new Set<string>();
     }
   });
 
   function openFloor(next: typeof level) {
+    showLibrary(true);
     setLocate(undefined);
     add(false);
     setLevel(next);
     focusWing(undefined);
     hover(undefined);
     show("pick");
+  }
+  function focusRoom(index: number) {
+    if (index < 0) return;
+    add(false);
+    showLibrary(false);
+    setLocate({ index });
   }
   function overview() {
     select(undefined);
@@ -305,8 +420,10 @@ function App() {
         )
       : spots
   ).filter((p) => level.plans.some((f) => f.floorId === p.floorId));
+  const restricted = available.filter((p) => p.status === "restricted");
   const options = place ? remaining(spots, saved, place) : [];
   function suggest(next: Spot) {
+    showLibrary(true);
     setLocate(undefined);
     add(false);
     setLevel(
@@ -322,7 +439,7 @@ function App() {
       (p) =>
         p.placeId === id && level.plans.some((f) => f.floorId === p.floorId),
     );
-    if (!spot) return;
+    if (!spot || spot.status === "restricted") return;
     setLocate(undefined);
     add(false);
 
@@ -343,6 +460,12 @@ function App() {
         else if (e.key === "Escape" && view === "pick") overview();
       }}
     >
+      {onMap && (
+        <button className="returnMap" onClick={onMap}>
+          <ArrowLeft size={17} />
+          Back to map
+        </button>
+      )}
       <div className="mast">
         <School size={21} /> Campus check-in{" "}
         <span>{central ? "Local server demo" : "Offline demo"}</span>
@@ -352,15 +475,16 @@ function App() {
           ? "Fictional answers only · Sent to the team’s local test server."
           : "Use fictional answers only. Saved in this browser."}
       </p>
-      {central && view === "campus" && (
+      {central && (view === "campus" || !!onMap) && (
         <details className="collectionNotice">
           <summary>How this demo uses your entry</summary>
           <p>
             Optional test of study-area coverage. The team sees the area, map
-            version, visit type, time, noise and crowd answers. No names or
-            exact seats. The test database expires entries after 7 days. The
-            team clears exports manually. Ask the operator to remove yours using
-            the receipt. Close this tab to skip.
+            version, visit type, time, noise, crowd, optional seat answer and
+            time context. Approved summaries may appear on the test dashboard.
+            No names or exact seats. The test database expires entries after 7
+            days. The team clears exports manually. Ask the operator to remove
+            yours using the receipt. Close this tab to skip.
           </p>
         </details>
       )}
@@ -411,8 +535,15 @@ function App() {
                 selected={place}
                 pick={pick}
                 locate={locate}
+                focusRoom={focusRoom}
+                showLibrary={libraryView}
+                setLibrary={showLibrary}
+                clearRoom={() => setLocate(undefined)}
                 adding={adding}
-                add={add}
+                add={(enabled) => {
+                  if (enabled) setLocate(undefined);
+                  add(enabled);
+                }}
                 lookup={(id) => catalog.find((p) => p.placeId === id)}
               />
             ) : (
@@ -437,6 +568,9 @@ function App() {
                   key={level.order}
                   floor={level.plans[0]}
                   spots={available}
+                  zones={zones.filter(
+                    (z) => z.floorId === level.plans[0].floorId,
+                  )}
                   areas={areas.filter(
                     (a) => a.spot.floorId === level.plans[0].floorId,
                   )}
@@ -462,7 +596,8 @@ function App() {
                   .querySelector(".surveyBoard")
                   ?.scrollIntoView({ block: "nearest" });
               }}
-              locate={(index) => setLocate({ index })}
+              locate={focusRoom}
+              active={locate?.index}
             />
           ) : view === "campus" ? (
             <>
@@ -519,21 +654,45 @@ function App() {
                 {level.label} · {level.order === 5 ? "North + West" : "North"}
               </p>
               <div className="spots">
-                {available.map((p) => (
-                  <button
-                    key={p.placeId}
-                    data-place={p.placeId}
-                    onClick={() => pick(p.placeId)}
-                  >
-                    <MapPin size={19} />
-                    <span>
-                      {p.label}
-                      <small>{p.markerLabel}</small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
+                {available
+                  .filter((p) => p.status === "reference")
+                  .map((p) => (
+                    <button
+                      key={p.placeId}
+                      data-place={p.placeId}
+                      onClick={() => pick(p.placeId)}
+                    >
+                      <MapPin size={19} />
+                      <span>
+                        {p.label}
+                        <small>{p.markerLabel}</small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  ))}
               </div>
+              {restricted.map((p) => (
+                <div className="accessNote" key={p.placeId}>
+                  <LockKeyhole size={18} aria-hidden="true" />
+                  <div>
+                    <strong>
+                      {p.markerLabel} · {p.label}
+                    </strong>
+                    <span>Restricted</span>
+                    <p>
+                      Graduate students and approved undergraduates only.
+                      Check-ins are closed for this room.
+                    </p>
+                    <a
+                      href="https://library.shanghai.nyu.edu/scholars-space-policy"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Library access policy ↗
+                    </a>
+                  </div>
+                </div>
+              ))}
               <p className="hint">Demo map · Locations pending verification.</p>
             </>
           ) : view === "form" && place ? (
@@ -628,7 +787,13 @@ function App() {
               ) : (
                 <>
                   <h2>All done</h2>
-                  <p>You can close this tab.</p>
+                  {onMap ? (
+                    <button className="action" onClick={onMap}>
+                      Explore map
+                    </button>
+                  ) : (
+                    <p>You can close this tab.</p>
+                  )}
                   <button className="doneButton" onClick={overview}>
                     Start again
                   </button>
@@ -648,4 +813,56 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function Root() {
+  const [hash, setHash] = useState(location.hash);
+  const [focus, setFocus] = useState<Spot>();
+  const [prefs, update] = useState<Preferences>({
+    sample: !central,
+    intent: "Deep Focus",
+    liveOnly: false,
+  });
+  useEffect(() => {
+    const sync = () => setHash(location.hash);
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  if (!window.hushDashboard || !full) return <App />;
+  if (
+    hash === "#survey" ||
+    hash.startsWith("#check-in/") ||
+    hash === "#export"
+  ) {
+    const [, floorId, id] = hash.split("/");
+    const place = library.spots.find(
+      (p) =>
+        p.status === "reference" && p.placeId === id && p.floorId === floorId,
+    );
+    const initial = full.sheets.some((s) => s.floorId === floorId)
+      ? { floorId, place }
+      : undefined;
+    return (
+      <App
+        key={hash}
+        initial={initial}
+        onMap={() => {
+          location.hash = "map";
+        }}
+      />
+    );
+  }
+  return (
+    <Dashboard
+      prefs={prefs}
+      update={update}
+      library={library}
+      pack={full}
+      central={!!central}
+      initial={focus}
+      checkIn={(floor, spot) => {
+        setFocus(spot);
+        location.hash = "check-in/" + floor + (spot ? "/" + spot.placeId : "");
+      }}
+    />
+  );
+}
+createRoot(document.getElementById("root")!).render(<Root />);

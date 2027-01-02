@@ -4,7 +4,8 @@ import type { Queue } from "../../scripts/collection/review";
 import { libraryData } from "./data";
 import { mapUrl } from "../services/assets";
 
-const lib = libraryData(window.hushOffline?.campus);
+const pack = window.hushOffline?.localMap;
+const lib = libraryData(window.hushOffline?.campus, pack);
 const labels = {
   open: "待复核",
   keep: "保留",
@@ -25,6 +26,43 @@ const status = (p: Area) => p.actions.at(-1)?.action ?? "open";
 const areaId = (p: Area) =>
   p.map_revision + "/" + p.floor_id + "/" + p.place_id;
 function Locator({ p }: { p: Area }) {
+  const sheet = pack?.sheets.find((s) => s.floorId === p.floor_id);
+  if (sheet && pack?.revision === p.map_revision) {
+    return (
+      <svg
+        viewBox="0 0 1000 1000"
+        style={{ width: "100%", maxHeight: 270 }}
+        aria-label={p.floor + " 区域位置"}
+        role="img"
+      >
+        {sheet.drawing.pieces.map((part) => (
+          <path
+            key={part.id}
+            fill="#ebe8fb"
+            stroke="#8275b3"
+            fillRule="evenodd"
+            strokeWidth="3"
+            d={part.rings
+              .map(
+                (r) =>
+                  "M" +
+                  r.map(([x, y]) => [1000 * x, 1000 * y].join(",")).join("L") +
+                  "Z",
+              )
+              .join(" ")}
+          />
+        ))}
+        <circle
+          cx={p.x_norm * 1000}
+          cy={p.y_norm * 1000}
+          r={21}
+          fill="#5837da"
+          stroke="white"
+          strokeWidth={5}
+        />
+      </svg>
+    );
+  }
   const area = lib.areas.find(
     (a) =>
       a.spot.placeId === p.place_id &&
@@ -32,6 +70,21 @@ function Locator({ p }: { p: Area }) {
       a.spot.floorId === p.floor_id,
   );
   const floor = lib.campus.floors.find((f) => f.floorId === p.floor_id);
+  if (floor && !area && p.map_revision === lib.campus.mapRevision)
+    return (
+      <div className="locator">
+        <img alt={p.floor + " 示意图"} src={mapUrl(floor.mapAssetPath)} />
+        <i
+          style={{
+            left: p.x_norm * 100 + "%",
+            top: p.y_norm * 100 + "%",
+            width: "4%",
+            height: "4%",
+            transform: "translate(-50%,-50%)",
+          }}
+        />
+      </div>
+    );
   if (!floor || !area) return <p>旧图版本，当前图不适用</p>;
   const { left, right, top, bottom } = area.zone;
   return (
@@ -113,7 +166,9 @@ function ReviewDesk() {
         <small>HUSH · 本机演示</small>
         <h1>团队审核</h1>
         <p>
-          在本机项目目录运行 <code>npm run review</code> 获取临时码。请勿分享。
+          在本机项目目录运行{" "}
+          <code>{pack ? "npm run review:campus" : "npm run review"}</code>{" "}
+          获取临时码。请勿分享。
         </p>
         <form
           onSubmit={(e) => {
@@ -213,7 +268,11 @@ function ReviewDesk() {
           </button>
         </div>
       </header>
-      <p>示意地图与虚构反馈 · 只记录审核意见，原始记录与统计保持不变。</p>
+      <p>
+        {pack
+          ? "保留已知区域后，当前有效记录才可参与示例推荐。新增记录须再次确认。候选区须并入已保留的地点，重新复核或标记无效将撤回推荐。"
+          : "示意地图与虚构反馈 · 审核不改写原始记录。"}
+      </p>
       <nav>
         {tabs.map(([title, n]) => (
           <button
@@ -259,6 +318,10 @@ function ReviewDesk() {
               {p.map_revision} · {p.count} 条原始记录 · {labels[status(p)]}
             </p>
             <Locator p={p} />
+            {pack && <p>尚未通过审核的有效记录 {p.pendingReview} 条</p>}
+            {p.totals.map((t) => (
+              <p key={t}>{t}</p>
+            ))}
             {p.issues.length > 0 && (
               <div className="check">
                 <b>需要核对</b>
@@ -302,7 +365,8 @@ function ReviewDesk() {
                       (a) =>
                         a.map_revision === p.map_revision &&
                         a.floor_id === p.floor_id &&
-                        a.verification_status !== "pending",
+                        a.verification_status === "reference" &&
+                        (!p.wing || a.wing === p.wing),
                     )
                     .map((a) => (
                       <option key={a.place_id} value={"merge/" + a.place_id}>

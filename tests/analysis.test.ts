@@ -41,7 +41,12 @@ test("simulation separates missing, low sample, disagreement and zero coverage",
   });
   expect(cell("n505", 0).needed).toBe(3);
   expect(cell("n505", 2).needed).toBe(3);
-  expect(cell("pending-n5-04", 4)).toMatchObject({
+  expect(
+    cell(
+      after.places.find((p) => p.verification_status === "pending")!.place_id,
+      4,
+    ),
+  ).toMatchObject({
     action: "review",
     partial: 1,
     noise: { fraction: 1, median: null },
@@ -56,7 +61,7 @@ test("simulation separates missing, low sample, disagreement and zero coverage",
     freshness: "mixed",
   });
   expect(after.observations).toHaveLength(20);
-  expect(analysisFiles(after).Summary.trim().split("\r\n")).toHaveLength(81);
+  expect(analysisFiles(after).Summary.trim().split("\r\n")).toHaveLength(65);
 });
 test("distinct revisions, excluded rows and repeated request IDs", () => {
   const { before } = simulate();

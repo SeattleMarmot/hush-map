@@ -114,7 +114,7 @@ export function prepareDetails(d: Drawing, raw: unknown): Details {
 const roomNumber = z.string().regex(/^[NEWS][A-Z0-9._-]{2,10}$/);
 const useSchema = z.strictObject({
   reviewOnly: z.boolean().optional(),
-  candidates: z.array(roomNumber).optional(),
+  meetingRooms: z.array(roomNumber).optional(),
   restricted: z.array(roomNumber).optional(),
   westEnd: dimension.optional(),
   anchors: z
@@ -138,7 +138,7 @@ export function reviewDetails(
 ): Details {
   if (d.revision !== revision)
     throw Error("Check floor-use revision before applying local review notes");
-  const names = [...(use.candidates ?? []), ...(use.restricted ?? [])];
+  const names = [...(use.meetingRooms ?? []), ...(use.restricted ?? [])];
   if (
     new Set(names).size !== names.length ||
     names.some(
@@ -148,6 +148,14 @@ export function reviewDetails(
     throw Error(
       "Missing, repeated, or ambiguous review number on " + d.floorId,
     );
+  if (
+    use.meetingRooms?.some(
+      (label) =>
+        !data.items.some((i) => i.label === label && i.kind === "room"),
+    )
+  ) {
+    throw Error("Meeting room must reference an actual room on " + d.floorId);
+  }
   if (
     Object.values(use.anchors ?? {}).some(
       ([x, y]) => x > d.width || y > d.height,

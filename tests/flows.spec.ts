@@ -177,7 +177,7 @@ test("new flows fit narrow widths and retain keyboard focus", async ({
     await width(p);
   }
 });
-const release = resolve(process.env.HUSH_RELEASE || "release");
+const release = resolve(process.env.HUSH_RELEASE || "release/legacy");
 test("double-clickable file loads all floor plans offline and stores a report", async ({
   page: p,
   context,

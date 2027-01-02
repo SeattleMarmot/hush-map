@@ -127,6 +127,8 @@ test("two Chrome processes, lost acknowledgement, private exports and restart", 
     await b.locator("[data-place=n6-f]").tap();
     await answer(b, "visit", "Typical");
     await answer(b, "slot", "Morning");
+    await answer(b, "day", "Weekend");
+    await answer(b, "recency", "Past 7 days");
     await answer(b, "noise", "2Quiet");
     await answer(b, "crowd", "Not sure");
     await capture(b, "6F-typical");
@@ -225,11 +227,11 @@ test("two Chrome processes, lost acknowledgement, private exports and restart", 
             p.map_revision === r.map_revision,
         ),
       ).toHaveLength(1);
-    expect(places).toHaveLength(10);
+    expect(places).toHaveLength(7);
     const summary = exportRows("Summary"),
       coverage = exportRows("Coverage");
-    expect(summary).toHaveLength(80);
-    expect(coverage).toHaveLength(10);
+    expect(summary).toHaveLength(56);
+    expect(coverage).toHaveLength(7);
     expect(coverage.find((c) => c.place_id === "n6-f")).toMatchObject({
       morning: expect.stringContaining(
         "Typical 0 complete / 1 partial / need 3",
@@ -274,7 +276,12 @@ test("two Chrome processes, lost acknowledgement, private exports and restart", 
     await b.goto(next);
     await button(b, "5F").tap();
     await button(b, "Add a pin").tap();
-    await b.locator("[data-area=pending-n5-04]").tap();
+    const target = b.locator('[data-zone="1"]');
+    const box = (await target.boundingBox())!;
+    await target.tap({
+      position: { x: box.width * 0.81, y: box.height * 0.28 },
+    });
+    await button(b, "Use this area").tap();
     await answer(b, "visit", "Now");
     await answer(b, "noise", "Soft talk");
     await answer(b, "crowd", "Busy");
@@ -286,7 +293,7 @@ test("two Chrome processes, lost acknowledgement, private exports and restart", 
     await expect(b.locator(".finish code")).toBeVisible();
     expect(run()).toContain("2 observations");
     expect(readFileSync(root + "/exports/Observations.csv", "utf8")).toContain(
-      ",pending-n5-04,library-5,",
+      ",pending-library-5-1-",
     );
     for (let i = 0; i < 58; i++)
       expect(
@@ -327,7 +334,12 @@ test("optional feedback, other areas, review permissions and durable decisions",
     await button(student, "5F").tap();
     await button(student, "Zoom in").tap();
     await button(student, "Add a pin").tap();
-    await student.locator("[data-area=pending-n5-04]").tap();
+    const target = student.locator('[data-zone="1"]');
+    const box = (await target.boundingBox())!;
+    await target.tap({
+      position: { x: box.width * 0.81, y: box.height * 0.28 },
+    });
+    await button(student, "Use this area").tap();
     await answer(student, "visit", "Now");
     await answer(student, "noise", "Very quiet");
     await button(student, "Feedback / Report an issue").tap();
@@ -349,12 +361,14 @@ test("optional feedback, other areas, review permissions and durable decisions",
     await student.locator("[data-place=n505]").tap();
     await answer(student, "visit", "Typical");
     await answer(student, "slot", "Morning");
+    await answer(student, "day", "Weekend");
+    await answer(student, "recency", "Past 7 days");
     await answer(student, "noise", "Very quiet");
     await answer(student, "crowd", "Busy");
     await button(student, "Submit demo").tap();
     await expect(student.locator("[data-suggest]")).toHaveCount(3);
     await capture(student, "other-areas");
-    await button(student, "See all 7 other areas").tap();
+    await button(student, "See all 6 other areas").tap();
     await expect(student.locator("[data-suggest=n505]")).toHaveCount(0);
     await student.locator("[data-suggest=n6-f]").tap();
     await expect(student.locator(".where")).toContainText("6F · N");
@@ -371,6 +385,8 @@ test("optional feedback, other areas, review permissions and durable decisions",
     ).toHaveCount(0);
     await expect(student.locator(".where")).toContainText("6F · N");
     await answer(student, "slot", "Morning");
+    await answer(student, "day", "Weekend");
+    await answer(student, "recency", "Past 7 days");
     await answer(student, "noise", "Soft talk");
     await answer(student, "crowd", "Full");
     await button(student, "Submit demo").tap();
@@ -421,7 +437,7 @@ test("optional feedback, other areas, review permissions and durable decisions",
     expect(exported("Feedback")).toContain(",1,demo");
     expect(exported("AreaHistory")).toContain(",merge,n505,");
     expect(exported("Observations")).not.toContain("window looks");
-    expect(exported("Observations")).toContain(",pending-n5-04,library-5,");
+    expect(exported("Observations")).toContain(",pending-library-5-1-");
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

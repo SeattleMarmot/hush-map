@@ -20,7 +20,14 @@ export function simulate() {
       ...lib.makeRow(
         id,
         typical
-          ? { noiseLevel, crowd, reportType: "typical", timeBlock: "morning" }
+          ? {
+              noiseLevel,
+              crowd,
+              reportType: "typical",
+              timeBlock: "morning",
+              dayType: "weekday",
+              recency: "past_7_days",
+            }
           : { noiseLevel, crowd, reportType: "live" },
         now,
       ),
@@ -42,7 +49,11 @@ export function simulate() {
     submit("n6-f", 2, "Some people", true);
     submit("n6-f", 5, "Full", true);
     for (let i = 0; i < 12; i++) submit("n505", i % 2 ? 2 : 3, "Busy");
-    submit("pending-n5-04", null, "Some people");
+    submit(
+      lib.zones[1].cells.find((c) => c.status === "pending")!.placeId,
+      null,
+      "Some people",
+    );
     submit("n6-d", 3, null);
     const session = "e".repeat(32);
     now = Date.parse("2027-01-02T15:59:40Z");

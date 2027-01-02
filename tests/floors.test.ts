@@ -1,6 +1,11 @@
 import { paths } from "../src/floors/Plan";
 import { expect, test } from "vitest";
-import { prepare, prepareDetails, prepareNote } from "../src/floors/geometry";
+import {
+  prepare,
+  prepareDetails,
+  prepareNote,
+  reviewDetails,
+} from "../src/floors/geometry";
 import {
   floors,
   northUp,
@@ -201,4 +206,36 @@ test("private review notes are scoped to a single floor revision", () => {
     { image: "other" },
   ])
     expect(() => prepareNote(d, { ...note, ...patch })).toThrow();
+});
+
+test("only confirmed room labels survive on a view-only floor", () => {
+  const d = prepare(floors[2], shape);
+  const data = prepareDetails(d, {
+    floorId: d.floorId,
+    revision: d.revision,
+    items: ["N110", "N111", "N112"].map((label) => ({
+      kind: "room",
+      outline: triangle.outline,
+      label,
+    })),
+  });
+  const use = { reviewOnly: true, meetingRooms: ["N112"] };
+  const result = reviewDetails(d, data, use, d.revision);
+  expect(result.items.map((i) => i.label)).toEqual([
+    undefined,
+    undefined,
+    "N112",
+  ]);
+  expect(result.items).toHaveLength(data.items.length);
+  expect(data.items[0].label).toBe("N110");
+  for (const patch of [
+    { meetingRooms: ["N999"] },
+    { meetingRooms: ["N112", "N112"] },
+    { restricted: ["N112"] },
+  ])
+    expect(() =>
+      reviewDetails(d, data, { ...use, ...patch }, d.revision),
+    ).toThrow();
+  data.items[2].kind = "lift";
+  expect(() => reviewDetails(d, data, use, d.revision)).toThrow();
 });

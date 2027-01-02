@@ -164,9 +164,6 @@ playwright-report/
 # Only the reviewed, self-contained demo files belong in release.
 /release/*
 !/release/Hush.html
-!/release/Hush-room.mjs
-!/release/ThirdPartyNotices.txt
-!/release/同网扫码试填.command
 room-data/
 
 !/release/Library-5F-6F.html
@@ -176,3 +173,11 @@ room-data/
 *.db
 *.csv
 *.key
+
+# Legacy LAN demo remains separate from the student dashboard.
+!/release/legacy/
+/release/legacy/*
+!/release/legacy/Hush.html
+!/release/legacy/Hush-room.mjs
+!/release/legacy/ThirdPartyNotices.txt
+!/release/legacy/同网扫码试填.command

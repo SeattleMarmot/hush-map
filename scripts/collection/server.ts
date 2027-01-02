@@ -1,3 +1,4 @@
+import type { CampusPack } from "../../src/collection/campus";
 import { createServer, type IncomingMessage } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -24,9 +25,23 @@ async function body(req: IncomingMessage) {
     return;
   }
 }
-export function serve(port: number, dir: string, html: string, desk: string) {
+export function serve(
+  port: number,
+  dir: string,
+  html: string,
+  desk: string,
+  pack?: CampusPack,
+) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const store = openStore(dir + "/demo.sqlite");
+  const store = openStore(
+    dir +
+      (pack && pack.revision !== "illustration-1"
+        ? "/private-v2.sqlite"
+        : "/demo-v2.sqlite"),
+    undefined,
+    Date.now,
+    pack,
+  );
   const secret = randomBytes(32).toString("hex");
   let pass = "",
     expires = 0;
@@ -58,6 +73,8 @@ export function serve(port: number, dir: string, html: string, desk: string) {
           return finish(403);
         if (req.method === "GET" && req.url === "/")
           return finish(200, html, "text/html");
+        if (pack && req.method === "GET" && req.url === "/api/conditions")
+          return finish(200, JSON.stringify(store.feed()), "application/json");
         if (req.method === "GET" && req.url === "/review")
           return finish(200, desk, "text/html");
         const team = [

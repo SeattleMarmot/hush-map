@@ -41,20 +41,20 @@
   color: #55566b;
   background: #f6f7fa;
 }
-.floorGrid button:not(.possible button):hover,
+.floorGrid button:not(.meetings button):hover,
 .levelTabs button:hover,
 .campusTools button:hover,
 .integrated .zoom button:hover {
   color: #5838c7;
   background: #f0edff;
 }
-.floorGrid.possible button {
-  background: #fff6e3;
-  border: 1px dashed #bd822e;
-  color: #714810;
+.floorGrid.meetings button {
+  background: #eef5ff;
+  border: 1px solid #a4bfec;
+  color: #1c4489;
 }
-.floorGrid.possible button:hover {
-  background: #ffe6ac;
+.floorGrid.meetings button:hover {
+  background: #d6e7ff;
 }
 .integrated .openingNote,
 .integrated .entry .hint {
@@ -218,7 +218,7 @@
 .surveyPane[data-small="true"] [data-uncertain] {
   opacity: 0;
 }
-.surveyPane [data-space][data-candidate] {
+.surveyPane [data-space][data-meeting] {
   stroke-width: 1.4;
 }
 .surveyPane [data-space][data-muted] {
@@ -510,4 +510,34 @@
   .surveyPin:is(:focus-visible, :hover)
   span {
   display: block;
+}
+
+.surveyPane[data-small="false"] [data-symbol="meeting"] {
+  display: none;
+}
+.surveyPane [data-meeting],
+.surveyPane [data-symbol="meeting"] {
+  cursor: pointer;
+}
+.integrated .meetingKey {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  place-items: center;
+  background: #2452a3;
+  color: white;
+  font:
+    800 14px/1 Arial,
+    sans-serif;
+}
+.integrated .floorGrid.meetings button[aria-pressed="true"] {
+  background: #2452a3;
+  color: #fff;
+  border-color: #2452a3;
+}
+.integrated .meetingInfo p {
+  font-size: 14px;
+  color: #555978;
+  margin: 10px 0 0;
 }

@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Minus, Plus, MapPin, MapPinPlus, Maximize2 } from "lucide-react";
+import {
+  Minus,
+  Plus,
+  MapPin,
+  MapPinPlus,
+  Maximize2,
+  LockKeyhole,
+  Check,
+} from "lucide-react";
 import { mapUrl } from "../services/assets";
 import type { Floor } from "../domain/types";
 import type { libraryData } from "./data";
@@ -11,12 +19,14 @@ export function DetailMap({
   floor,
   spots,
   areas,
+  zones,
   selected,
   pick,
 }: {
   floor: Floor;
   spots: Spot[];
   areas: Inventory["areas"];
+  zones: Inventory["zones"];
   selected?: Spot;
   pick: (id: string) => void;
 }) {
@@ -24,7 +34,42 @@ export function DetailMap({
   const sheet = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [adding, add] = useState(false);
-  const [invalid, warn] = useState(false);
+  const [notice, warn] = useState("");
+  const [preview, setPreview] = useState<{ index: number; cell: number }>();
+  const activeZone = zones.find((z) => z.index === preview?.index);
+  const candidate = preview && activeZone?.cells[preview.cell];
+  const rect =
+    activeZone && preview
+      ? {
+          left:
+            100 *
+              (activeZone.zone.left +
+                ((preview.cell % activeZone.cols) *
+                  (activeZone.zone.right - activeZone.zone.left)) /
+                  activeZone.cols) +
+            "%",
+          top:
+            100 *
+              (activeZone.zone.top +
+                (Math.floor(preview.cell / activeZone.cols) *
+                  (activeZone.zone.bottom - activeZone.zone.top)) /
+                  activeZone.rows) +
+            "%",
+          width:
+            (100 * (activeZone.zone.right - activeZone.zone.left)) /
+              activeZone.cols +
+            "%",
+          height:
+            (100 * (activeZone.zone.bottom - activeZone.zone.top)) /
+              activeZone.rows +
+            "%",
+        }
+      : undefined;
+  function previewCell(index: number, cell: number | undefined) {
+    if (cell === undefined) return;
+    warn("");
+    setPreview({ index, cell });
+  }
   const [size, resize] = useState({ width: 0, height: 0 });
   const drag = useRef<{
     x: number;
@@ -35,8 +80,10 @@ export function DetailMap({
   const moved = useRef(false);
   const center = useRef({ x: 0.5, y: 0.5 });
   const ratio = floor.viewBox[2] / floor.viewBox[3];
+  // On desktop the check-in form uses a wider column than the spot list.
+  // Keep the selected area at least 1.9× the fitted map after that resize.
   const width = selected
-    ? Math.max(1, size.width - 34) * Math.max(2.15, zoom)
+    ? Math.max(1, size.width - 34) * Math.max(2.3, zoom)
     : Math.max(1, Math.min(size.width - 34, (size.height - 36) * ratio)) * zoom;
   const height = width / ratio;
   useLayoutEffect(() => {
@@ -108,10 +155,16 @@ export function DetailMap({
       el.removeEventListener("touchmove", pinch);
     };
   }, []);
+  // Selections can also come from the adjacent list, without calling open.
+  useLayoutEffect(() => {
+    if (selected) {
+      warn("");
+      add(false);
+      setPreview(undefined);
+    }
+  }, [selected]);
   function open(id: string) {
     remember();
-    warn(false);
-    add(false);
     pick(id);
   }
   return (
@@ -121,8 +174,9 @@ export function DetailMap({
           <button
             aria-pressed={adding}
             onClick={() => {
+              setPreview(undefined);
               add(!adding);
-              warn(false);
+              warn("");
             }}
           >
             <MapPinPlus size={17} />
@@ -185,7 +239,16 @@ export function DetailMap({
             moved.current = false;
           }
         }}
-        onClick={() => warn(true)}
+        onClick={(e) => {
+          warn(
+            e.target instanceof Element && e.target.closest(".lockedPin")
+              ? "N606 is restricted. Choose another study area."
+              : adding
+                ? "Choose an open study area inside the dashed outlines."
+                : "Choose a marked spot or use Add a pin to see study areas.",
+          );
+          setPreview(undefined);
+        }}
         onKeyDown={(e) => {
           if (e.key === "+") changeZoom(zoom * 1.6);
           if (e.key === "-") changeZoom(zoom / 1.6);
@@ -211,19 +274,81 @@ export function DetailMap({
               alt={floor.label + " · Library schematic, north up"}
             />
             {!selected &&
+              adding &&
+              zones.map((z) => (
+                <button
+                  key={z.index}
+                  className="zoneHit"
+                  data-zone={z.index}
+                  aria-label={
+                    "Choose an area in " +
+                    z.direction +
+                    " section " +
+                    (z.index + 1)
+                  }
+                  aria-describedby="pin-help"
+                  style={{
+                    left: z.zone.left * 100 + "%",
+                    top: z.zone.top * 100 + "%",
+                    width: (z.zone.right - z.zone.left) * 100 + "%",
+                    height: (z.zone.bottom - z.zone.top) * 100 + "%",
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!e.detail) {
+                      if (activeZone === z && candidate)
+                        open(candidate.placeId);
+                      else previewCell(z.index, Math.floor(z.cells.length / 2));
+                      return;
+                    }
+                    const r = sheet.current!.getBoundingClientRect();
+                    previewCell(
+                      z.index,
+                      z.locate({
+                        xNorm: (e.clientX - r.left) / r.width,
+                        yNorm: (e.clientY - r.top) / r.height,
+                      }),
+                    );
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      ![
+                        "ArrowLeft",
+                        "ArrowRight",
+                        "ArrowUp",
+                        "ArrowDown",
+                      ].includes(e.key)
+                    )
+                      return;
+                    e.preventDefault();
+                    const pos = preview?.index === z.index ? preview.cell : 0;
+                    const x = pos % z.cols,
+                      y = Math.floor(pos / z.cols);
+                    const dx =
+                      e.key === "ArrowLeft"
+                        ? -1
+                        : e.key === "ArrowRight"
+                          ? 1
+                          : 0;
+                    const dy =
+                      e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+                    previewCell(
+                      z.index,
+                      Math.min(z.rows - 1, Math.max(0, y + dy)) * z.cols +
+                        Math.min(z.cols - 1, Math.max(0, x + dx)),
+                    );
+                  }}
+                />
+              ))}
+            {!selected &&
+              !adding &&
               areas.map(({ spot, zone }) => (
                 <button
                   key={spot.placeId}
                   className="groupHit"
-                  data-show={adding}
-                  data-new={spot.status === "pending"}
                   data-area={spot.placeId}
-                  aria-label={
-                    (spot.status === "pending"
-                      ? "Suggest area · "
-                      : "Choose area · ") + spot.markerLabel
-                  }
-                  tabIndex={adding ? 0 : -1}
+                  aria-label={"Choose area · " + spot.markerLabel}
+                  tabIndex={-1}
                   style={{
                     left: zone.left * 100 + "%",
                     top: zone.top * 100 + "%",
@@ -236,7 +361,16 @@ export function DetailMap({
                   }}
                 />
               ))}
-            {(selected ? [selected] : spots).map((p) => (
+            {!selected && restrictedMarkers(spots)}
+            {adding && candidate && (
+              <div className="previewCell" style={rect} aria-hidden="true">
+                <MapPin size={19} />
+              </div>
+            )}
+            {(selected
+              ? [selected]
+              : spots.filter((p) => p.status === "reference")
+            ).map((p) => (
               <button
                 key={p.placeId}
                 className="marker"
@@ -258,14 +392,50 @@ export function DetailMap({
         </div>
       </div>
       {!selected && (
-        <p className="mapHelp" role="status">
-          {invalid
-            ? "Pick a study area. Use Add a pin to see the boundaries."
-            : adding
-              ? "Tap + for a new pin. Tables in one dashed area share a pin."
-              : "Tap a pin or study area. Zoom and drag for detail."}
-        </p>
+        <>
+          <p id="pin-help" className="mapHelp" role="status">
+            {notice ||
+              (adding
+                ? candidate
+                  ? (candidate.status === "pending"
+                      ? "New area · " +
+                        candidate.markerLabel +
+                        " · Pending review"
+                      : "Existing spot · " + candidate.label) +
+                    ". Tap again to move."
+                  : "Pick a spot in a dashed area. Use a tap or the arrow keys. Only the area is saved."
+                : "Tap a pin or study area. Zoom and drag for detail.")}
+          </p>
+          {candidate && (
+            <button
+              className="confirmArea"
+              onClick={() => open(candidate.placeId)}
+            >
+              <Check size={17} />
+              {candidate.status === "pending"
+                ? "Use this area"
+                : "Use " + candidate.label}
+            </button>
+          )}
+        </>
       )}
     </>
   );
+}
+
+function restrictedMarkers(spots: Spot[]) {
+  return spots
+    .filter((p) => p.status === "restricted")
+    .map((p) => (
+      <span
+        key={p.placeId}
+        className="lockedPin"
+        role="img"
+        aria-label={p.markerLabel + " · Restricted"}
+        style={{ left: p.xNorm * 100 + "%", top: p.yNorm * 100 + "%" }}
+      >
+        <LockKeyhole size={16} />
+        <span>{p.markerLabel}</span>
+      </span>
+    ));
 }

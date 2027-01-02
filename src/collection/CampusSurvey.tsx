@@ -76,7 +76,7 @@ export function FloorMenu({
       </div>
       <p className="openingNote">
         <Eye size={16} />
-        7F–9F are view only while rooms are checked.
+        7F–9F are view only. Student access is unverified.
       </p>
     </>
   );
@@ -102,6 +102,10 @@ export function CampusMap({
   selected,
   pick,
   locate,
+  showLibrary,
+  setLibrary,
+  focusRoom,
+  clearRoom,
   adding,
   add,
   lookup,
@@ -111,6 +115,10 @@ export function CampusMap({
   selected?: Spot;
   pick: (id: string) => void;
   locate?: { index: number };
+  showLibrary: boolean;
+  setLibrary: (enabled: boolean) => void;
+  focusRoom: (index: number) => void;
+  clearRoom: () => void;
   adding: boolean;
   add: (v: boolean) => void;
   lookup: (id: string) => Spot | undefined;
@@ -118,7 +126,7 @@ export function CampusMap({
   const { label } = sheet;
   const use = sheet.details.use;
   const hasLibrary = !!use?.anchors;
-  const [showLibrary, setLibrary] = useState(hasLibrary);
+  const locatedRoom = locate && sheet.details.items[locate.index]?.label;
   const libraryView = useRef<Camera>(undefined);
   const floorView = useRef<Camera>(undefined);
   const [message, say] = useState("");
@@ -143,15 +151,17 @@ export function CampusMap({
     const item = i === undefined ? undefined : details.items[i];
     const name = item?.label;
     if (name && use?.restricted?.includes(name)) {
+      clearRoom();
       say(name + " is restricted and unavailable for check-in.");
       return false;
     }
+    if (name && use?.meetingRooms?.includes(name)) {
+      say("");
+      focusRoom(sheet.details.items.findIndex((room) => room.label === name));
+      return true;
+    }
     if (isOnly) {
-      say(
-        name && use.candidates?.includes(name)
-          ? name + " · Possible meeting room. Access unconfirmed."
-          : "This floor is view only.",
-      );
+      say("This floor is view only.");
       return false;
     }
     const match = spots.find((spot) => spot.placeId === name?.toLowerCase());
@@ -237,6 +247,7 @@ export function CampusMap({
           {hasLibrary && (
             <button
               onClick={() => {
+                clearRoom();
                 setLibrary(!showLibrary);
                 propose(undefined);
                 say("");
@@ -278,6 +289,10 @@ export function CampusMap({
               </>
             ),
             onTap: tap,
+            onReset: () => {
+              clearRoom();
+              say("");
+            },
             focus: camera,
             bookmark: selected ? undefined : cropped ? libraryView : floorView,
             compact: !!selected,
@@ -325,11 +340,13 @@ export function CampusMap({
             </div>
           ) : (
             <p className="mapHelp" role="status">
-              {message ||
+              {(!adding && locatedRoom
+                ? locatedRoom + " · Meeting room. Student access unverified."
+                : message) ||
                 (adding
                   ? "Tap an unmarked common area. Suggestions stay pending review."
                   : isOnly
-                    ? "Amber rooms are unconfirmed. Pinch to zoom in."
+                    ? "M marks a meeting room. Select a room to zoom in."
                     : hasLibrary
                       ? "Tap a pin to check in. Pinch to zoom, drag to move."
                       : "Pinch to zoom. Use Add a pin to suggest a shared study area.")}
@@ -344,6 +361,7 @@ export function AreaList({
   sheet,
   spots,
   locate,
+  active,
   choose,
   add,
   adding,
@@ -351,39 +369,46 @@ export function AreaList({
   sheet: SheetData;
   spots: Spot[];
   locate: (i: number) => void;
+  active?: number;
   choose: (id: string) => void;
   add: () => void;
   adding: boolean;
 }) {
   const use = sheet.details.use;
+  const meetings = use?.meetingRooms?.length ? (
+    <section className="meetingInfo" aria-label="Meeting rooms">
+      <h3 className="floorSub">
+        <b className="meetingKey" aria-hidden="true">
+          M
+        </b>
+        Meeting rooms · {use.meetingRooms.length}
+      </h3>
+      <div className="floorGrid meetings">
+        {use.meetingRooms.map((name) => {
+          const index = sheet.details.items.findIndex((i) => i.label === name);
+          return (
+            <button
+              key={name}
+              aria-pressed={index === active}
+              onClick={() => locate(index)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      <p>
+        Choose a room to locate it on the full floor. Student access has not
+        been verified.
+      </p>
+    </section>
+  ) : null;
   if (use?.reviewOnly)
     return (
       <>
         <h2>{sheet.label} · View only</h2>
-        <p>
-          Grey rooms are unavailable for check-in. Amber outlines mark possible
-          meeting rooms.
-        </p>
-        <h3 className="floorSub">
-          <Eye size={16} />
-          Check on site · {use.candidates?.length ?? 0}
-        </h3>
-        <div className="floorGrid possible">
-          {use.candidates?.map((name) => (
-            <button
-              key={name}
-              onClick={() =>
-                locate(sheet.details.items.findIndex((i) => i.label === name))
-              }
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <p className="hint">
-          Select a room number to see it on the map. Access has not been
-          confirmed.
-        </p>
+        <p>This floor is not open for check-ins.</p>
+        {meetings}
       </>
     );
   return (
@@ -424,6 +449,7 @@ export function AreaList({
           {id} · Restricted access
         </div>
       ))}
+      {meetings}
       {!use?.anchors && (
         <div className="proposalText">
           <p>

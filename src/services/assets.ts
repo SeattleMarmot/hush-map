@@ -7,6 +7,7 @@ declare global {
       images: Record<string, string>;
     };
     hushRoom?: string;
+    hushDashboard?: boolean;
   }
 }
 export const mapUrl = (path: string) =>

@@ -1,3 +1,5 @@
+import type { CampusPack } from "../../src/collection/campus";
+import { aggregate, type Reading } from "../../src/dashboard/signals";
 import { reviewStore, type Ticket, type Decision } from "./review";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
@@ -30,6 +32,11 @@ export type Observation = {
   client_at: string;
   noise_level: Row["noiseLevel"];
   crowd_level: Row["crowd"];
+  seats: Row["seats"] | null;
+  day_type: Row["dayType"] | null;
+  visit_recency: Row["recency"] | null;
+  observed_date_local: string | null;
+  approved: number;
   collection_version: string;
   source: "demo";
   timezone: string;
@@ -55,8 +62,9 @@ export function openStore(
   file: string,
   raw: unknown = manifest,
   clock = Date.now,
+  pack?: CampusPack,
 ) {
-  const library = libraryData(raw);
+  const library = libraryData(raw, pack);
   const db = new DatabaseSync(file);
   db.exec(`
     PRAGMA foreign_keys=ON;
@@ -93,6 +101,18 @@ export function openStore(
     ) STRICT;
     CREATE TABLE IF NOT EXISTS removals(request_id TEXT PRIMARY KEY, removed_at TEXT NOT NULL) STRICT;
   `);
+  const columns = db
+    .prepare("PRAGMA table_info(observations)")
+    .all()
+    .map((col) => col.name);
+  for (const column of [
+    "seats",
+    "day_type",
+    "visit_recency",
+    "observed_date_local",
+  ])
+    if (!columns.includes(column))
+      db.exec("ALTER TABLE observations ADD COLUMN " + column + " TEXT");
   const reviewData = reviewStore(db, library);
   function transaction<T>(fn: () => T) {
     db.exec("BEGIN IMMEDIATE");
@@ -115,7 +135,11 @@ export function openStore(
   try {
     transaction(() => {
       const revision = library.campus.mapRevision;
-      const fingerprint = hash([library.campus, library.areas]);
+      const fingerprint = hash([
+        library.campus,
+        library.catalog,
+        pack ?? library.areas,
+      ]);
       db.prepare("INSERT OR IGNORE INTO revisions VALUES (?,?)").run(
         revision,
         fingerprint,
@@ -130,7 +154,7 @@ export function openStore(
         "INSERT OR IGNORE INTO places VALUES(?,?,?,?,?,?,?,?,?,'demo')",
       );
       const ids = new Set<string>();
-      for (const { spot: p } of library.areas) {
+      for (const p of library.catalog) {
         if (ids.has(p.placeId)) throw Error("Non-unique group");
         ids.add(p.placeId);
         insert.run(
@@ -170,6 +194,9 @@ export function openStore(
       r.timeBlock,
       r.noiseLevel,
       r.crowd,
+      r.seats,
+      r.reportType === "typical" ? r.dayType : null,
+      r.recency,
     ]);
     for (const [k, until] of recent) if (until <= now) recent.delete(k);
     const repeat = recent.has(signature);
@@ -193,7 +220,7 @@ export function openStore(
       )
         return 422;
       db.prepare(
-        "INSERT INTO observations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO observations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         randomUUID(),
         r.reportId,
@@ -212,6 +239,10 @@ export function openStore(
         r.source,
         library.campus.timezone,
         Number(repeat),
+        r.seats ?? null,
+        r.dayType,
+        r.recency ?? null,
+        r.observedDate ?? null,
       );
       inserted = true;
       return 204;
@@ -224,13 +255,20 @@ export function openStore(
       const now = clock();
       expire(now);
       const places = db
-        .prepare("SELECT * FROM places ORDER BY map_revision,floor_id,place_id")
+        .prepare(
+          `SELECT * FROM places p WHERE verification_status='reference' OR
+        EXISTS(SELECT 1 FROM observations o WHERE o.place_id=p.place_id AND o.map_revision=p.map_revision AND o.floor_id=p.floor_id)
+        OR EXISTS(SELECT 1 FROM feedback f WHERE f.placeId=p.place_id AND f.revision=p.map_revision)
+        OR EXISTS(SELECT 1 FROM area_history h WHERE h.id=p.place_id AND h.revision=p.map_revision AND h.floor=p.floor_id)
+        ORDER BY map_revision,floor_id,place_id`,
+        )
         .all() as PlaceRow[];
       const observations = db
         .prepare(
           `
         SELECT observation_id,o.request_id,place_id,floor_id,map_revision,report_type,time_block,
-        observed_at,submitted_at,client_at,noise_level,crowd_level,collection_version,source,timezone,
+        observed_at,submitted_at,client_at,noise_level,crowd_level,collection_version,source,timezone,seats,day_type,visit_recency,observed_date_local,
+        EXISTS(SELECT 1 FROM approvals a WHERE a.request_id=o.request_id) as approved,
         CASE WHEN excluded_at IS NOT NULL THEN 'excluded' WHEN short_repeat THEN 'short_repeat' ELSE 'included' END AS status
         FROM observations o LEFT JOIN reviews USING(request_id) ORDER BY submitted_at,o.rowid
       `,
@@ -238,6 +276,40 @@ export function openStore(
         .all() as Observation[];
       return { places, observations, ...reviewData.read(), asOf: iso(now) };
     });
+  }
+  function feed() {
+    const rev = library.campus.mapRevision;
+    const s = snapshot();
+    const latest = new Map(
+      s.history.filter((h) => h.revision === rev).map((h) => [h.id, h]),
+    );
+    const rows: Reading[] = [];
+    for (const r of s.observations) {
+      if (
+        r.map_revision !== rev ||
+        r.status !== "included" ||
+        !r.approved ||
+        !r.day_type
+      )
+        continue;
+      const decision = latest.get(r.place_id);
+      const dest = decision?.action === "merge" ? decision.target : r.place_id;
+      if (!dest || latest.get(dest)?.action !== "keep") continue;
+      rows.push({
+        placeId: dest,
+        floorId: r.floor_id,
+        mapRevision: rev,
+        reportType: r.report_type,
+        timeBlock: r.time_block,
+        observedAt: r.observed_at ?? undefined,
+        dayType: r.day_type,
+        recency: r.visit_recency ?? undefined,
+        seats: r.seats ?? undefined,
+        crowd: r.crowd_level,
+        noiseLevel: r.noise_level,
+      });
+    }
+    return aggregate(library.spots, rev, rows, Date.parse(s.asOf));
   }
   function review(action: "exclude" | "remove", id: string) {
     return transaction(() => {
@@ -262,6 +334,7 @@ export function openStore(
   }
   return {
     submit,
+    feed,
     feedback: (input: unknown) =>
       transaction(() => {
         const now = clock();

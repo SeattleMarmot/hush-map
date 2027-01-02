@@ -168,7 +168,7 @@
 .options > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .options label {
   position: relative;
@@ -199,18 +199,6 @@
   cursor: pointer;
   margin: 0;
 }
-.options.noise > div {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.options.noise label:not(.unsure) {
-  font-size: 12px;
-  line-height: 1.2;
-  justify-content: start;
-  gap: 5px;
-}
-.noise b {
-  font-size: 18px;
-}
 .options.slot > div {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -220,7 +208,7 @@
 }
 .options .unsure {
   grid-column: 1/-1;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 13px;
   color: #575a72;
   flex-direction: row;
@@ -340,11 +328,10 @@
     padding: 12px;
   }
   .options > div {
-    gap: 4px;
+    gap: 6px;
   }
-  .slot span,
-  .options.noise label:not(.unsure) {
-    font-size: 11px;
+  .slot span {
+    font-size: 12px;
   }
   .floorLine button {
     width: 48px;
@@ -459,17 +446,18 @@
   height: 100%;
   pointer-events: none;
 }
-.groupHit {
+.groupHit,
+.zoneHit {
   position: absolute;
   cursor: crosshair;
   border-radius: 6px;
 }
-.groupHit[data-show="true"] {
+.zoneHit {
   outline: 2px dashed #613acd;
   outline-offset: -3px;
   background: #6546e40c;
 }
-.groupHit:focus-visible {
+.zoneHit:focus-visible {
   outline: 3px solid #4424ad;
 }
 .detailFrame .marker {
@@ -547,18 +535,6 @@
 
 .detailFrame[data-adding="true"] .marker span:last-child {
   display: none;
-}
-.groupHit[data-new="true"][data-show="true"]::after {
-  content: "+";
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 26px;
-  height: 26px;
-  background: white;
-  color: #5832c7;
-  box-shadow: 0 1px 5px #38297344;
-  font-size: 20px;
 }
 @media (max-width: 370px) {
   .mast {
@@ -723,4 +699,245 @@
   max-width: 100%;
   width: 100%;
   min-width: 0;
+}
+/* Keep the place visible beside a longer check-in. */
+@media (min-width: 821px) {
+  .libraryApp.step-form .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 43%);
+  }
+  .step-form .detail {
+    position: sticky;
+    top: 18px;
+  }
+  .detailFrame[data-selected="true"] {
+    height: clamp(245px, 42vh, 420px);
+  }
+}
+.options legend small {
+  display: inline-block;
+  margin-inline-start: 9px;
+  font-size: 13px;
+}
+.options label small {
+  line-height: 1.3;
+  font-size: 13px;
+  color: #555970;
+}
+.options label:has(:checked) small {
+  color: #4f399b;
+}
+.options label:hover {
+  border-color: #8676cc;
+}
+.options input:focus-visible {
+  outline: none;
+}
+.options.noise > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.options.noise label:not(.unsure) {
+  display: grid;
+  grid-template-columns: 28px 70px minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  gap: 9px;
+  padding: 7px 11px;
+  text-align: left;
+}
+.options.noise b {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  font-size: 14px;
+  color: #5538ba;
+  background: #f0ecff;
+  border-radius: 8px;
+}
+.options.noise label:has(:checked) b {
+  background: var(--violet);
+  color: white;
+}
+.options.crowd label:not(.unsure) {
+  align-items: start;
+  text-align: left;
+  padding: 10px 12px;
+}
+.options.seats > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.options.slot > div {
+  gap: 5px;
+}
+.visitDetails {
+  border-left: 3px solid #ddd5ff;
+  padding-left: 14px;
+}
+.visitDetails .options {
+  margin-top: 14px;
+}
+.visitDetails .tip {
+  margin: 12px 0 0;
+}
+.clearSeat {
+  color: #5734b8;
+  display: block;
+  margin-left: auto;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 5px;
+}
+.libraryApp .clearSeat + .action {
+  margin-top: 0;
+}
+.libraryApp .action:disabled {
+  background: #eeedf5;
+  color: #616278;
+  opacity: 1;
+}
+.spots + .accessNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px;
+  background: #f5f5fa;
+  border: 1px solid #e1e1ed;
+  border-radius: 14px;
+  margin-bottom: 15px;
+  color: #47485f;
+  font-size: 14px;
+}
+.accessNote strong {
+  display: inline-block;
+  margin-right: 8px;
+}
+.accessNote span {
+  display: inline-block;
+  color: #674a21;
+  background: #faedcf;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-weight: 650;
+}
+.accessNote p {
+  font-size: 13px;
+  color: #54576e;
+  margin: 6px 0;
+}
+.accessNote a {
+  display: inline-block;
+  text-underline-offset: 3px;
+  color: #5839bb;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lockedPin {
+  position: absolute;
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid white;
+  background: #55566c;
+  color: white;
+  box-shadow: 0 2px 9px #34305433;
+  cursor: not-allowed;
+}
+.lockedPin span {
+  position: absolute;
+  top: calc(100% + 5px);
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: #3f4055;
+  background: white;
+  font-size: 12px;
+  font-weight: 650;
+}
+.zoneHit {
+  background: #6f44ec14;
+  outline-color: #7757d3;
+}
+.zoneHit:hover {
+  background: #6742ff22;
+}
+.previewCell {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  outline: 3px solid #5330b9;
+  outline-offset: -2px;
+  color: white;
+  background: #6a48d7ad;
+  pointer-events: none;
+}
+.previewCell svg {
+  filter: drop-shadow(0 1px 2px #271465);
+}
+.confirmArea {
+  margin: 10px auto 0;
+  display: flex;
+  min-height: 44px;
+  padding: 8px 20px;
+  background: var(--violet);
+  color: white;
+  border-radius: 12px;
+}
+.detailFrame[data-adding="true"] .marker {
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+@media (max-width: 500px) {
+  .options.noise label:not(.unsure) {
+    grid-template-columns: 24px 66px minmax(0, 1fr);
+    gap: 7px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .options.noise b {
+    width: 24px;
+    height: 24px;
+  }
+  .options.noise label small,
+  .options.crowd label small {
+    font-size: 12px;
+  }
+  .options.crowd label:not(.unsure) {
+    padding: 8px 9px;
+  }
+  .visitDetails {
+    padding-left: 0;
+    border: none;
+  }
+  .lockedPin {
+    height: 27px;
+    width: 27px;
+  }
+  .lockedPin span {
+    font-size: 11px;
+  }
+  .options.slot small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .options.slot > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .options.slot label {
+    flex-direction: row;
+    gap: 7px;
+  }
+  .options label {
+    font-size: 13px;
+  }
+  .options.noise label:not(.unsure) {
+    grid-template-columns: 22px 60px minmax(0, 1fr);
+    gap: 6px;
+  }
 }

@@ -68,6 +68,7 @@ export function MapPanel({
     focus?: Camera;
     bookmark?: React.RefObject<Camera | undefined>;
     compact?: boolean;
+    onReset?: () => void;
   };
 }) {
   const pane = useRef<HTMLDivElement>(null);
@@ -82,6 +83,7 @@ export function MapPanel({
   const [measuring, setMeasuring] = useState(false);
   const [mark, setMark] = useState<Point>();
   const { width, height } = drawing;
+  const isSurvey = !!survey;
   const compact = !!survey?.compact;
   const camera = survey?.focus;
   const bookmark = survey?.bookmark;
@@ -148,6 +150,7 @@ export function MapPanel({
     place(k, point(el, v, at), at);
   };
   function reset() {
+    survey?.onReset?.();
     setSelected(undefined);
     setMark(undefined);
     setMeasuring(false);
@@ -192,6 +195,7 @@ export function MapPanel({
       spaceFacilities(sheet, view.current.width / width);
   }, [details, width]);
   useLayoutEffect(() => {
+    if (isSurvey && !locate) setSelected(undefined);
     if (locate && details?.items[locate.index]) {
       setSelected(locate.index);
       setMark(undefined);
@@ -199,7 +203,7 @@ export function MapPanel({
       place(8, anchor(details.items[locate.index]));
       pane.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [locate, details, place]);
+  }, [locate, details, place, isSurvey]);
   const selectedLabel =
     selected !== undefined && details?.items[selected]?.label;
   const choose = (index: number) => {
@@ -418,8 +422,8 @@ export function MapPanel({
                 "  /  " +
                 selectedLabel +
                 (selectedLabel &&
-                details?.use?.candidates?.includes(selectedLabel)
-                  ? " · 疑似会议室"
+                details?.use?.meetingRooms?.includes(selectedLabel)
+                  ? " · 会议室"
                   : selectedLabel &&
                       details?.use?.restricted?.includes(selectedLabel)
                     ? " · 受限"

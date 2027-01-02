@@ -26,7 +26,7 @@ export default defineConfig({
   webServer: process.env.HUSH_URL
     ? undefined
     : {
-        command: "npm run preview -- --port 4173 --strictPort",
+        command: "npm run preview -- --outDir .local/legacy-build --port 4173 --strictPort",
         url: baseURL,
         reuseExistingServer: false,
       },

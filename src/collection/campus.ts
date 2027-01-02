@@ -1,6 +1,7 @@
+import type { LibrarySpot as Reference } from "./areas";
 import type { Details, Drawing } from "../floors/geometry";
 import { floors, normalize, type Point } from "../floors/levels";
-import type { Campus, Place } from "../domain/types";
+import type { Campus } from "../domain/types";
 import type { Level } from "../domain/layout";
 
 export type SheetData = {
@@ -10,11 +11,7 @@ export type SheetData = {
   details: Details;
 };
 export type CampusPack = { revision: string; sheets: SheetData[] };
-type Reference = Place & {
-  floor: string;
-  direction: "N" | "S" | "E" | "W";
-  wing: string;
-};
+
 const divisions = 32;
 function contains([x, y]: Point, poly: Point[]) {
   let inShape = false;
@@ -103,6 +100,7 @@ export function campusCatalog(
           contains(p, i.outline) &&
           (!i.label ||
             i.label.toLowerCase() !== id ||
+            use?.meetingRooms?.includes(i.label) ||
             use?.restricted?.includes(i.label)),
       );
       if (

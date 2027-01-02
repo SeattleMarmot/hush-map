@@ -40,10 +40,10 @@ function mark(kind: Kind) {
     );
 }
 const inactive = "#d7dbe3";
-const provisional = "#ffe0a3";
+const confirmedRoom = "#b8d5ff";
 const colors = { stairs: "#16795f", lift: "#6746bd", wc: "#176d9e" };
 export const restrictedFill = inactive;
-export const candidateFill = provisional;
+export const meetingFill = confirmedRoom;
 function Badge({ kind }: { kind: keyof typeof colors }) {
   return (
     <g
@@ -135,14 +135,16 @@ export function Legend({ data }: { data: Details }) {
                     mark(k)
                   )}
                 </svg>
-                {data.use?.reviewOnly && k === "room" ? "暂不开放" : keys[k][0]}
+                {data.use?.reviewOnly && k === "room" ? "暂不填报" : keys[k][0]}
               </li>
             ),
         )}
-        {data.use?.candidates?.length ? (
+        {data.use?.meetingRooms?.length ? (
           <li>
-            <i className="candKey" />
-            疑似会议室
+            <i aria-hidden="true" className="meetingKey">
+              M
+            </i>
+            会议室
           </li>
         ) : null}
         {data.use?.restricted?.length ? (
@@ -207,15 +209,15 @@ export function Rooms({
       height * 0.49,
     );
     const m = Math.min(1.6, width / 24, height / 21);
-    const candidate = item.label && data.use?.candidates?.includes(item.label);
+    const meeting = item.label && data.use?.meetingRooms?.includes(item.label);
     const restricted = item.label && data.use?.restricted?.includes(item.label);
     const muted = restricted || data.use?.reviewOnly;
     const library =
       survey && data.use?.anchors && !d.pieces.some((p) => p.direction === "E");
     const pilotRoom =
       item.label && data.use?.anchors?.[item.label.toLowerCase()];
-    const fill = candidate
-      ? provisional
+    const fill = meeting
+      ? confirmedRoom
       : muted
         ? inactive
         : survey && item.kind === "room"
@@ -233,7 +235,7 @@ export function Rooms({
       y,
       size,
       m,
-      candidate,
+      meeting,
       restricted,
       muted,
       fill,
@@ -260,7 +262,7 @@ export function Rooms({
                   label,
                   points,
                   index,
-                  candidate,
+                  meeting,
                   restricted,
                   muted,
                   fill,
@@ -272,13 +274,13 @@ export function Rooms({
                   data-space={kind}
                   data-item={standalone ? undefined : index}
                   points={points}
-                  data-candidate={candidate || undefined}
-                  data-muted={(muted && !candidate) || undefined}
+                  data-meeting={meeting || undefined}
+                  data-muted={(muted && !meeting) || undefined}
                   data-restricted={restricted || undefined}
                   fill={fill}
                   stroke={
-                    candidate
-                      ? "#995c0e"
+                    meeting
+                      ? "#2452a3"
                       : muted
                         ? "#959cac"
                         : kind === "area"
@@ -290,19 +292,17 @@ export function Rooms({
                   strokeWidth={standalone ? 1.55 : 0.8}
                   vectorEffect={standalone ? undefined : "non-scaling-stroke"}
                   strokeDasharray={
-                    candidate
-                      ? "4 2"
-                      : !muted && (kind === "blue" || kind === "unknown")
-                        ? "3 2"
-                        : undefined
+                    !muted && (kind === "blue" || kind === "unknown")
+                      ? "3 2"
+                      : undefined
                   }
                 >
                   <title>
-                    {candidate
+                    {meeting
                       ? label +
                         (survey
-                          ? " · Possible meeting room, unconfirmed"
-                          : " · 疑似会议室，待核实")
+                          ? " · Meeting room · Student access unverified"
+                          : " · 会议室 · 学生使用权限待核实")
                       : restricted
                         ? label + (survey ? " · Restricted" : " · 受限")
                         : muted && kind !== "stairs" && kind !== "lift"
@@ -314,16 +314,16 @@ export function Rooms({
                 </polygon>
               ),
             )}
-            {group.map(({ kind, x, y, m, size, label, candidate, muted }, i) =>
+            {group.map(({ kind, x, y, m, size, label, meeting, muted }, i) =>
               label ? (
                 <text
                   key={i}
                   data-room={label}
-                  data-candidate={candidate || undefined}
+                  data-meeting={meeting || undefined}
                   pointerEvents="none"
                   x={x}
                   y={y + size * 0.34}
-                  fill={candidate ? "#71400c" : "#24222a"}
+                  fill={meeting ? "#102f66" : "#24222a"}
                   fontSize={size}
                 >
                   {label}
@@ -345,6 +345,39 @@ export function Rooms({
           </g>
         );
       })}
+      {!standalone &&
+        entries.map(({ meeting, x, y, index }) =>
+          meeting ? (
+            <g
+              key={index}
+              data-symbol="meeting"
+              transform={`translate(${x} ${y})`}
+              data-item={index}
+            >
+              <g className="facilityBadge">
+                <rect
+                  x="-10"
+                  y="-10"
+                  width="20"
+                  height="20"
+                  rx="6"
+                  fill="#2452a3"
+                  stroke="#fff"
+                  strokeWidth="1.25"
+                />
+                <text
+                  pointerEvents="none"
+                  fontSize="14"
+                  fontWeight="800"
+                  y="5"
+                  fill="#fff"
+                >
+                  M
+                </text>
+              </g>
+            </g>
+          ) : null,
+        )}
       {entries.map(({ kind, x, y, m, index }) =>
         kind === "stairs" || kind === "lift" || kind === "wc" ? (
           <g

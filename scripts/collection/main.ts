@@ -4,14 +4,19 @@ import { simulate } from "./simulation";
 import { writeFiles } from "./export";
 
 process.umask(0o077);
-const dir = ".local/collection-demo";
+const unified = process.argv.includes("--unified");
+if (unified) process.argv.splice(process.argv.indexOf("--unified"), 1);
+const dir = unified ? ".local/unified-demo" : ".local/collection-demo";
 const [, , command, arg, id] = process.argv;
 if (command === "serve") {
   const server = serve(
-    Number(process.env.COLLECTION_PORT ?? 4195),
+    Number(process.env.COLLECTION_PORT ?? (unified ? 4196 : 4195)),
     dir,
     readFileSync(new URL("collection.html", import.meta.url), "utf8"),
     readFileSync(new URL("review.html", import.meta.url), "utf8"),
+    unified
+      ? JSON.parse(readFileSync(new URL("pack.json", import.meta.url), "utf8"))
+      : undefined,
   );
   for (const signal of ["SIGTERM", "SIGINT"])
     process.once(signal, () => server.close());

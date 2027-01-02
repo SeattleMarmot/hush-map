@@ -7,6 +7,9 @@ import raw from "../src/data/campus.demo.json";
 import { libraryData } from "../src/collection/data";
 
 const data = libraryData(raw);
+const candidate = data.zones[1].cells.find(
+  (c) => c.status === "pending",
+)!.placeId;
 const session = "a".repeat(32);
 const start = Date.parse("2027-01-01T15:59:30.000Z");
 const live = { reportType: "live", noiseLevel: 2, crowd: "Busy" } as const;
@@ -50,7 +53,7 @@ test("immutable requests, independent visits, grouped pending, review, deletion 
   let now = start;
   const db = openStore(":memory:", raw, () => now);
   const send = (s = session) =>
-    db.submit({ session: s, row: data.makeRow("pending-n5-04", live, now) });
+    db.submit({ session: s, row: data.makeRow(candidate, live, now) });
   expect(db.submit({ session, row })).toBe(204);
   expect(db.submit({ session, row: { ...row, noiseLevel: 5 } })).toBe(409);
   send();
@@ -71,7 +74,7 @@ test("immutable requests, independent visits, grouped pending, review, deletion 
   expect(obs.every((o) => o.time_block === "evening")).toBe(true);
   expect(
     places
-      .filter((p) => p.place_id === "pending-n5-04")
+      .filter((p) => p.place_id === candidate)
       .map((p) => p.verification_status),
   ).toEqual(["pending"]);
   expect(db.review("exclude", row.reportId)).toBe(204);
